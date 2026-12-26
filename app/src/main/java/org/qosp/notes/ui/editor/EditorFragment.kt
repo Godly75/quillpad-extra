@@ -43,8 +43,8 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.ItemTouchHelper.ACTION_STATE_DRAG
 import androidx.recyclerview.widget.ItemTouchHelper.ACTION_STATE_SWIPE
 import androidx.recyclerview.widget.ItemTouchHelper.DOWN
-import androidx.recyclerview.widget.ItemTouchHelper.LEFT
-import androidx.recyclerview.widget.ItemTouchHelper.RIGHT
+import androidx.recyclerview.widget.ItemTouchHelper.START
+import androidx.recyclerview.widget.ItemTouchHelper.END
 import androidx.recyclerview.widget.ItemTouchHelper.UP
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -65,6 +65,7 @@ import org.qosp.notes.data.model.Attachment
 import org.qosp.notes.data.model.Note
 import org.qosp.notes.data.model.NoteColor
 import org.qosp.notes.data.model.NoteTask
+import org.qosp.notes.data.model.TaskHierarchy
 import org.qosp.notes.databinding.FragmentEditorBinding
 import org.qosp.notes.databinding.LayoutAttachmentBinding
 import org.qosp.notes.preferences.DefaultEditorMode
@@ -168,7 +169,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
         activityModel.tempPhotoUri = null
     }
 
-    private val itemTouchHelper = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(UP or DOWN, LEFT or RIGHT) {
+    private val itemTouchHelper = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(UP or DOWN, START or END) {
         override fun isLongPressDragEnabled() = false
 
         override fun isItemViewSwipeEnabled() = model.inEditMode
@@ -180,11 +181,14 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
         override fun getSwipeVelocityThreshold(defaultValue: Float) = defaultValue / 3
 
         override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
-            binding.scrollView.findFocus()?.clearFocus()
-            tasksAdapter.tasks.removeAt(viewHolder.bindingAdapterPosition)
-            model.updateTaskList(tasksAdapter.tasks)
-            tasksAdapter.notifyItemRemoved(viewHolder.bindingAdapterPosition)
-            tasksAdapter.notifyItemRangeChanged(viewHolder.bindingAdapterPosition, tasksAdapter.tasks.size - 1)
+            val position = viewHolder.bindingAdapterPosition
+            val task = tasksAdapter.tasks.getOrNull(position) ?: return
+            val updated = when {
+                direction == END -> TaskHierarchy.setIndented(tasksAdapter.tasks, position, true)
+                task.isSubtask -> TaskHierarchy.setIndented(tasksAdapter.tasks, position, false)
+                else -> TaskHierarchy.remove(tasksAdapter.tasks, position)
+            }
+            updateTaskHierarchy(updated, position)
         }
 
         override fun onMove(
@@ -192,10 +196,11 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             viewHolder: RecyclerView.ViewHolder,
             target: RecyclerView.ViewHolder,
         ): Boolean {
-            tasksAdapter.moveItem(viewHolder.bindingAdapterPosition, target.bindingAdapterPosition)
+            val updated = TaskHierarchy.move(tasksAdapter.tasks, viewHolder.bindingAdapterPosition, target.bindingAdapterPosition)
+            if (updated == tasksAdapter.tasks) return false
+            tasksAdapter.submitList(updated)
             return true
         }
-
         override fun onChildDraw(
             c: Canvas,
             recyclerView: RecyclerView,
@@ -215,46 +220,31 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                 }
 
                 ACTION_STATE_SWIPE -> {
-                    val newDx = dX / 3
-                    val p = Paint().apply { color = context?.resolveAttribute(R.attr.colorTaskSwipe) ?: Color.RED }
-                    val itemView = viewHolder.itemView
-                    val icon = context?.getDrawableCompat(R.drawable.ic_indicator_delete_task)?.toBitmap()
-                    val height = itemView.bottom - itemView.top
-                    val size = (24).dp(requireContext())
-
-                    if (dX < 0) {
-                        val background = RectF(
-                            itemView.right.toFloat() + newDx,
-                            itemView.top.toFloat(),
-                            itemView.right.toFloat(),
-                            itemView.bottom.toFloat()
-                        )
-                        c.drawRect(background, p)
-
-                        val iconRect = RectF(
-                            background.right - size - 16.dp(requireContext()),
-                            background.top + (height - size) / 2,
-                            background.right - 16.dp(requireContext()),
-                            background.bottom - (height - size) / 2,
-                        )
-                        if (icon != null) c.drawBitmap(icon, null, iconRect, p)
-                    } else if (dX > 0) {
-                        val background = RectF(
-                            itemView.left.toFloat(),
-                            itemView.top.toFloat(),
-                            newDx,
-                            itemView.bottom.toFloat()
-                        )
-                        c.drawRect(background, p)
-                        val iconRect = RectF(
-                            background.left + 16.dp(requireContext()),
-                            background.top + (height - size) / 2,
-                            background.left + size + 16.dp(requireContext()),
-                            background.bottom - (height - size) / 2,
-                        )
-                        if (icon != null) c.drawBitmap(icon, null, iconRect, p)
+                    val task = tasksAdapter.tasks.getOrNull(viewHolder.bindingAdapterPosition)
+                    val towardsEnd = (dX > 0) != (recyclerView.layoutDirection == View.LAYOUT_DIRECTION_RTL)
+                    val label = when {
+                        towardsEnd -> R.string.task_indent
+                        task?.isSubtask == true -> R.string.task_outdent
+                        else -> R.string.task_delete
                     }
-                    return super.onChildDraw(c, recyclerView, viewHolder, newDx, dY, actionState, isCurrentlyActive)
+                    val item = viewHolder.itemView
+                    val left = if (dX > 0) item.left.toFloat() else item.right + dX
+                    val right = if (dX > 0) item.left + dX else item.right.toFloat()
+                    val bounds = RectF(left, item.top.toFloat(), right, item.bottom.toFloat())
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = if (label == R.string.task_delete) Color.RED else Color.DKGRAY
+                    }
+                    c.drawRect(bounds, paint)
+                    val text = getString(label)
+                    paint.color = Color.WHITE
+                    paint.textSize = 14.dp(requireContext()).toFloat()
+                    if (bounds.width() > paint.measureText(text) + 32.dp(requireContext())) {
+                        paint.textAlign = if (dX > 0) Paint.Align.LEFT else Paint.Align.RIGHT
+                        val x = if (dX > 0) left + 16.dp(requireContext()) else right - 16.dp(requireContext())
+                        val y = bounds.centerY() - (paint.ascent() + paint.descent()) / 2
+                        c.drawText(text, x, y, paint)
+                    }
+                    return super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
                 }
             }
         }
@@ -519,6 +509,16 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
 
                 override fun onNext(position: Int) {
                     jumpToNextTaskOrAdd(position)
+                }
+
+                override fun canIndent(position: Int) = TaskHierarchy.canIndent(tasksAdapter.tasks, position)
+
+                override fun onIndentChanged(position: Int, indented: Boolean) {
+                    updateTaskHierarchy(TaskHierarchy.setIndented(tasksAdapter.tasks, position, indented), position)
+                }
+
+                override fun onDelete(position: Int) {
+                    updateTaskHierarchy(TaskHierarchy.remove(tasksAdapter.tasks, position), position)
                 }
             },
             markwon = markwon,
@@ -1100,7 +1100,10 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
     }
 
     private fun addTask(position: Int = 0) {
-        tasksAdapter.tasks.add(position, NoteTask(nextTaskId, "", false))
+        val previous = tasksAdapter.tasks.getOrNull(position - 1)
+        val next = tasksAdapter.tasks.getOrNull(position)
+        val indented = previous != null && (previous.isSubtask || next?.isSubtask == true)
+        tasksAdapter.tasks.add(position, NoteTask(nextTaskId, "", false, indented))
         tasksAdapter.notifyItemInserted(position)
 
         if (position < tasksAdapter.tasks.size - 1) {
@@ -1115,16 +1118,27 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
         model.updateTaskList(tasksAdapter.tasks)
     }
 
+    private fun updateTaskHierarchy(updated: List<NoteTask>, position: Int) {
+        if (updated == tasksAdapter.tasks) {
+            if (position in tasksAdapter.tasks.indices) tasksAdapter.notifyItemChanged(position)
+            return
+        }
+        binding.scrollView.findFocus()?.clearFocus()
+        tasksAdapter.submitList(updated)
+        model.updateTaskList(updated)
+    }
+
     private fun updateTask(position: Int, content: String? = null, isDone: Boolean? = null) {
         val tasks = tasksAdapter.tasks
-        val oldTask = tasks[position]
+        val oldTask = tasks.getOrNull(position) ?: return
         val newTask = tasks[position].copy(
             content = content ?: oldTask.content,
             isDone = isDone ?: oldTask.isDone
         )
         tasks[position] = newTask
 
-        if (oldTask.isDone != newTask.isDone && model.moveCheckedItems) {
+        // Moving individual checked items would detach them from their parent.
+        if (oldTask.isDone != newTask.isDone && model.moveCheckedItems && tasks.none { it.isSubtask }) {
             binding.scrollView.findFocus()?.clearFocus()
             if (newTask.isDone) {
                 // Move to very end
@@ -1256,8 +1270,9 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
 
     private fun removeAllCheckedTasks() {
         binding.scrollView.findFocus()?.clearFocus()
-        val updatedTasks = tasksAdapter.tasks.filter { task ->
-            !task.isDone
+        var updatedTasks: List<NoteTask> = tasksAdapter.tasks.toList()
+        for (position in updatedTasks.indices.reversed()) {
+            if (updatedTasks[position].isDone) updatedTasks = TaskHierarchy.remove(updatedTasks, position)
         }
         tasksAdapter.submitList(updatedTasks)
 

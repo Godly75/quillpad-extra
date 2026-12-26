@@ -1,0 +1,2 @@
+Add nested checklist items with swipe and menu controls.
+Give the fork its own app identity and launcher icon.

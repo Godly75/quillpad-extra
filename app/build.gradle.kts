@@ -17,11 +17,11 @@ android {
     namespace = "org.qosp.notes"
 
     defaultConfig {
-        applicationId = "io.github.quillpad"
+        applicationId = "io.github.godly75.quillpadextra"
         minSdk = 24
         targetSdk = 37
-        versionCode = 60
-        versionName = "1.5.17"
+        versionCode = 61
+        versionName = "1.5.17-extra.1"
 
         testInstrumentationRunner = "org.qosp.notes.TestRunner"
 
@@ -78,6 +78,8 @@ android {
         val testLabBuild = project.findProperty("TESTLAB_BUILD")?.toString() ?: "false"
 
         debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
             buildConfigField("boolean", "TESTLAB_BUILD", testLabBuild)
         }
         release {

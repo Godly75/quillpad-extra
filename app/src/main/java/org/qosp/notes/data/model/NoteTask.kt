@@ -6,4 +6,9 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 @Parcelize
-data class NoteTask(val id: Long, val content: String, val isDone: Boolean) : Parcelable
+data class NoteTask(
+    val id: Long,
+    val content: String,
+    val isDone: Boolean,
+    val isSubtask: Boolean = false,
+) : Parcelable

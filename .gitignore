@@ -19,6 +19,7 @@ output-metadata.json
 *.apk
 *.aab
 /build-cache/
+/work/
 app/build/
 buildSrc/build/
 

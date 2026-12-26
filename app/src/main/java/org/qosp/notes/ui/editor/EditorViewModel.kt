@@ -144,11 +144,14 @@ class EditorViewModel(
         )
     }
 
-    fun updateTaskList(list: List<NoteTask>) = update { note ->
-        note.copy(
-            taskList = list,
-            modifiedDate = Instant.now().epochSecond,
-        )
+    fun updateTaskList(list: List<NoteTask>) {
+        val snapshot = list.toList()
+        update { note ->
+            note.copy(
+                taskList = snapshot,
+                modifiedDate = Instant.now().epochSecond,
+            )
+        }
     }
 
     fun toList() = update { note ->

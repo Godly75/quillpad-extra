@@ -7,7 +7,9 @@ import android.content.Context
 import android.graphics.Color
 import android.text.InputType
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.inputmethod.EditorInfo
+import androidx.appcompat.widget.PopupMenu
 import androidx.constraintlayout.widget.ConstraintSet
 import androidx.core.animation.doOnEnd
 import androidx.core.text.clearSpans
@@ -27,6 +29,7 @@ import org.qosp.notes.ui.utils.getDrawableCompat
 import org.qosp.notes.ui.utils.hideKeyboard
 import org.qosp.notes.ui.utils.requestFocusAndKeyboard
 import org.qosp.notes.ui.utils.resolveAttribute
+import kotlin.math.abs
 
 class TaskViewHolder(
     private val context: Context,
@@ -38,6 +41,7 @@ class TaskViewHolder(
 
     private var isContentLoaded: Boolean = false
     private var isChecked: Boolean = false
+    private var isSubtask: Boolean = false
 
     init {
         with(binding) {
@@ -75,8 +79,39 @@ class TaskViewHolder(
             @SuppressLint("ClickableViewAccessibility")
             if (listener != null && !inPreview) {
                 dragHandle.setOnTouchListener { view, event ->
-                    if (event.actionMasked == MotionEvent.ACTION_DOWN) listener.onDrag(this@TaskViewHolder)
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            touchStartY = event.rawY
+                            dragging = false
+                        }
+                        MotionEvent.ACTION_MOVE -> if (!dragging &&
+                            abs(event.rawY - touchStartY) > ViewConfiguration.get(context).scaledTouchSlop
+                        ) {
+                            dragging = true
+                            listener.onDrag(this@TaskViewHolder)
+                        }
+                        MotionEvent.ACTION_UP -> if (!dragging) view.performClick()
+                    }
                     true
+                }
+                dragHandle.contentDescription = context.getString(R.string.task_options_and_drag)
+                dragHandle.setOnClickListener {
+                    val position = bindingAdapterPosition
+                    if (position == RecyclerView.NO_POSITION) return@setOnClickListener
+                    PopupMenu(context, dragHandle).apply {
+                        menu.add(0, 1, 0, if (isSubtask) R.string.task_outdent else R.string.task_indent)
+                            .isEnabled = isSubtask || listener.canIndent(position)
+                        menu.add(0, 2, 1, R.string.task_delete)
+                        setOnMenuItemClickListener { item ->
+                            val current = bindingAdapterPosition
+                            if (current == RecyclerView.NO_POSITION) return@setOnMenuItemClickListener false
+                            when (item.itemId) {
+                                1 -> listener.onIndentChanged(current, !isSubtask)
+                                2 -> listener.onDelete(current)
+                            }
+                            true
+                        }
+                    }.show()
                 }
 
                 checkBox.setOnClickListener {
@@ -107,6 +142,9 @@ class TaskViewHolder(
             }
         }
     }
+
+    private var touchStartY = 0f
+    private var dragging = false
 
     private val colorMaskDrag = context.resolveAttribute(R.attr.colorHighlightMask) ?: Color.TRANSPARENT
     var taskBackgroundColor = Color.TRANSPARENT
@@ -174,6 +212,10 @@ class TaskViewHolder(
     fun requestFocus() = binding.editText.requestFocusAndKeyboard()
 
     fun bind(task: NoteTask) {
+        isSubtask = task.isSubtask
+        val horizontal = if (inPreview) 0 else 16.dp()
+        val vertical = if (inPreview) 4.dp() else 0
+        binding.root.setPaddingRelative(horizontal + if (isSubtask) 24.dp() else 0, vertical, horizontal, vertical)
         setContent(task.isDone, task.content)
     }
 }

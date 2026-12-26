@@ -1,1 +1,1 @@
-Markdown notes, task lists, Nextcloud sync and more. A fork of the Quillnote app
+Markdown notes and checklists with nested items

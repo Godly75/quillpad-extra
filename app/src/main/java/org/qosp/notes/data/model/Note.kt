@@ -101,17 +101,25 @@ data class Note(
 
         return content
             .lines()
-            .map { NoteTask(nextId++, it.trim(), false) }
+            .map {
+                val indented = nextId > 0 && (it.startsWith("    ") || it.startsWith("\t"))
+                NoteTask(nextId++, it.trim(), false, indented)
+            }
     }
 
     fun mdToTaskList(content: String): List<NoteTask> {
-        val regex = Regex("^\\s*[-+*] *\\[([ xX])](.*)$")
+        val regex = Regex("^([ \\t]*)[-+*] *\\[([ xX])](.*)$")
         val tasks = mutableListOf<NoteTask>()
         content.lines().forEachIndexed { index, line ->
             val result = regex.find(line)
             val task = result?.let {
-                val checked = it.groupValues[1].lowercase() == "x"
-                NoteTask(id = index.toLong(), content = it.groupValues[2].trim(), isDone = checked)
+                val checked = it.groupValues[2].lowercase() == "x"
+                NoteTask(
+                    id = index.toLong(),
+                    content = it.groupValues[3].trim(),
+                    isDone = checked,
+                    isSubtask = tasks.isNotEmpty() && it.groupValues[1].isNotEmpty(),
+                )
             } ?: tasks.removeLastOrNull()?.let { t -> t.copy(content = t.content + line.trim()) }
             task?.let { tasks.add(it) }
         }
@@ -128,7 +136,8 @@ data class Note(
     fun taskListToMd(): String {
         return taskList.joinToString("\n") {
             val prefix = if (it.isDone) "- [x]" else "- [ ]"
-            "$prefix ${it.content.trim()}"
+            val indent = if (it.isSubtask) "    " else ""
+            "$indent$prefix ${it.content.trim()}"
         }
     }
 
@@ -138,7 +147,8 @@ data class Note(
                 withCheckmarks -> if (it.isDone) "☑ " else "☐ "
                 else -> ""
             }
-            "$prefix${it.content.trim()}"
+            val indent = if (it.isSubtask) "    " else ""
+            "$indent$prefix${it.content.trim()}"
         }
     }
 
