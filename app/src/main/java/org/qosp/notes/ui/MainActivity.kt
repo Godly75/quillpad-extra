@@ -226,9 +226,10 @@ class MainActivity : BaseActivity() {
                 }
             }
 
-            "org.qosp.notes.NEW_NOTE" -> {
+            "org.qosp.notes.NEW_NOTE", "org.qosp.notes.NEW_CHECKLIST" -> {
                 // Request to create a new note from the widget
-                val args = bundleOf("transitionName" to "", "newNoteTitle" to "", "newNoteContent" to "")
+                val args = bundleOf("transitionName" to "", "newNoteTitle" to "", "newNoteContent" to "",
+                    "newNoteIsList" to (intent.action == "org.qosp.notes.NEW_CHECKLIST"))
                 navController.handleDeepLink(getDeepLink(args))
                 return
             }

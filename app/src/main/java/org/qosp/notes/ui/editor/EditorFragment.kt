@@ -1,6 +1,15 @@
 package org.qosp.notes.ui.editor
 
 import android.app.AlarmManager
+import android.app.ProgressDialog
+import android.widget.EditText
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.qosp.notes.data.history.NoteHistoryStore
+import org.qosp.notes.data.ocr.PhotoTextRecognizer
+import org.qosp.notes.ui.drawing.DrawingActivity
 import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
@@ -122,6 +131,8 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
     private val binding by viewBinding(FragmentEditorBinding::bind)
     private val model: EditorViewModel by viewModel()
 
+    private val history: NoteHistoryStore by inject()
+
     private val args: EditorFragmentArgs by navArgs()
     private var snackbar: Snackbar? = null
     private var mainMenu: Menu? = null
@@ -149,6 +160,111 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
     override val hasDefaultAnimation = false
     override val toolbar: Toolbar
         get() = binding.toolbar
+
+    private val drawingLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data
+        if (result.resultCode == android.app.Activity.RESULT_OK && uri != null) {
+            model.insertAttachments(Attachment.fromUri(requireContext(), uri))
+        }
+    }
+    private val drawingPhotoLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) launchDrawing(uri)
+    }
+    private val ocrPhotoLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) recognizePhoto(uri)
+    }
+
+    private fun launchDrawing(uri: android.net.Uri? = null) {
+        drawingLauncher.launch(Intent(requireContext(), DrawingActivity::class.java).apply {
+            data = uri
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        })
+    }
+
+    private fun showDrawingOptions(note: Note) {
+        val images = note.attachments.filter { it.type == Attachment.Type.IMAGE }
+        val choices = listOf(getString(R.string.extra_draw_blank), getString(R.string.extra_choose_photo)) +
+            images.map { it.description.ifBlank { it.fileName.ifBlank { it.path.substringAfterLast('/') } } }
+        AlertDialog.Builder(requireContext()).setTitle(R.string.extra_draw)
+            .setItems(choices.toTypedArray()) { _, index ->
+                when (index) {
+                    0 -> launchDrawing()
+                    1 -> drawingPhotoLauncher.launch("image/*")
+                    else -> images[index - 2].uri(requireContext())?.let { launchDrawing(it) }
+                        ?: sendMessage(getString(R.string.extra_photo_error))
+                }
+            }.show()
+    }
+
+    private fun showPhotoTextOptions(note: Note) {
+        val images = note.attachments.filter { it.type == Attachment.Type.IMAGE }
+        val choices = images.map { it.description.ifBlank { it.fileName.ifBlank { it.path.substringAfterLast('/') } } } +
+            getString(R.string.extra_choose_photo)
+        AlertDialog.Builder(requireContext()).setTitle(R.string.extra_ocr)
+            .setItems(choices.toTypedArray()) { _, index ->
+                if (index == images.size) ocrPhotoLauncher.launch("image/*")
+                else images[index].uri(requireContext())?.let { recognizePhoto(it) }
+                    ?: sendMessage(getString(R.string.extra_photo_error))
+            }.show()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun recognizePhoto(uri: android.net.Uri) {
+        val ctx = requireContext().applicationContext
+        val progress = ProgressDialog.show(requireContext(), null, getString(R.string.extra_ocr), true, false)
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { PhotoTextRecognizer.recognize(ctx, uri) } }
+            if (!isAdded || view == null) return@launch
+            progress.dismiss()
+            val text = result.getOrNull()
+            when {
+                text == null -> sendMessage(getString(R.string.extra_ocr_error))
+                text.isBlank() -> sendMessage(getString(R.string.extra_ocr_empty))
+                else -> {
+                    val input = EditText(requireContext()).apply {
+                        setText(text)
+                        minLines = 4
+                        gravity = android.view.Gravity.TOP
+                    }
+                    AlertDialog.Builder(requireContext()).setTitle(R.string.extra_ocr_review)
+                        .setView(input)
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(R.string.action_save) { _, _ ->
+                            model.appendRecognizedText(input.text.toString())
+                        }.show()
+                }
+            }
+        }
+    }
+
+    private fun showVersionHistory(note: Note) {
+        lifecycleScope.launch {
+            val versions = withContext(Dispatchers.IO) { history.versions(note.id).filterNot { it.sameText(note) } }
+            if (!isAdded || view == null) return@launch
+            if (versions.isEmpty()) {
+                AlertDialog.Builder(requireContext()).setMessage(R.string.extra_history_empty)
+                    .setPositiveButton(android.R.string.ok, null).show()
+                return@launch
+            }
+            val format = java.text.DateFormat.getDateTimeInstance()
+            val labels = versions.map { version ->
+                val preview = version.title.ifBlank { version.content.ifBlank { version.tasks.firstOrNull()?.content.orEmpty() } }
+                format.format(java.util.Date(version.timestamp)) + "\n" + preview.take(70)
+            }
+            AlertDialog.Builder(requireContext()).setTitle(R.string.extra_history)
+                .setItems(labels.toTypedArray()) { _, index ->
+                    val version = versions[index]
+                    val preview = if (version.isList) version.tasks.joinToString("\n") { it.content } else version.content
+                    AlertDialog.Builder(requireContext()).setTitle(R.string.extra_history_restore)
+                        .setMessage(version.title + "\n\n" + preview)
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(R.string.extra_restore) { _, _ ->
+                            lifecycleScope.launch(Dispatchers.IO) { history.save(note, force = true) }
+                            model.restoreVersion(version)
+                        }.show()
+                }.show()
+        }
+    }
 
     private val requestMediaLauncher = registerForActivityResult(ChooseFilesContract) { uris ->
         if (uris.isEmpty()) return@registerForActivityResult
@@ -347,6 +463,9 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         data.note?.let { note ->
             when (item.itemId) {
+                R.id.action_version_history -> showVersionHistory(note)
+                R.id.action_draw -> showDrawingOptions(note)
+                R.id.action_extract_text -> showPhotoTextOptions(note)
                 R.id.action_convert_note -> {
                     if (note.isList) model.toTextNote() else model.toList()
                 }
@@ -468,6 +587,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
     }
 
     override fun onPause() {
+        data.note?.let { note -> lifecycleScope.launch(Dispatchers.IO) { history.save(note, force = true) } }
         model.selectedRange = with(binding.editTextContent) { selectionStart to selectionEnd }
         super.onPause()
     }
@@ -697,6 +817,9 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
     }
 
     private fun setupMenuItems(note: Note, hasReminders: Boolean) = mainMenu?.run {
+        findItem(R.id.action_version_history)?.isVisible = !note.isDeleted
+        findItem(R.id.action_draw)?.isVisible = !note.isDeleted
+        findItem(R.id.action_extract_text)?.isVisible = !note.isDeleted
         findItem(R.id.action_restore_note)?.isVisible = note.isDeleted
         findItem(R.id.action_delete_permanently_note)?.isVisible = note.isDeleted
         findItem(R.id.action_delete_note)?.isVisible = !note.isDeleted

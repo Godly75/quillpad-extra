@@ -20,8 +20,8 @@ android {
         applicationId = "io.github.godly75.quillpadextra"
         minSdk = 24
         targetSdk = 37
-        versionCode = 61
-        versionName = "1.5.17-extra.1"
+        versionCode = 62
+        versionName = "1.5.17-extra.2"
 
         testInstrumentationRunner = "org.qosp.notes.TestRunner"
 
@@ -151,6 +151,7 @@ dependencies {
     androidTestImplementation(platform(libs.androidx.compose.bom))
 
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar"))))
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     implementation(libs.monitor)
     implementation(libs.junit.ktx)
     coreLibraryDesugaring(libs.coreLibraryDesugaring)

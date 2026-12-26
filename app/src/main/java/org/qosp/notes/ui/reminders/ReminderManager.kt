@@ -13,6 +13,7 @@ import androidx.navigation.NavDeepLinkBuilder
 import kotlinx.coroutines.flow.first
 import org.qosp.notes.App
 import org.qosp.notes.R
+import org.qosp.notes.data.model.Reminder
 import org.qosp.notes.data.repo.NoteRepository
 import org.qosp.notes.data.repo.ReminderRepository
 import org.qosp.notes.ui.MainActivity
@@ -99,6 +100,14 @@ class ReminderManager(
             }
     }
 
+    suspend fun snooze(noteId: Long, name: String, notificationId: Int) {
+        if (noteRepository.getById(noteId).first() == null) return
+        val reminder = Reminder(name, noteId, System.currentTimeMillis() / 1000 + 600)
+        val id = reminderRepository.insert(reminder)
+        schedule(id, reminder.date, noteId)
+        ContextCompat.getSystemService(context, NotificationManager::class.java)?.cancel(notificationId)
+    }
+
     suspend fun sendNotification(reminderId: Long, noteId: Long) {
         val notificationManager = ContextCompat.getSystemService(context, NotificationManager::class.java) ?: return
 
@@ -123,11 +132,22 @@ class ReminderManager(
             .setComponentName(MainActivity::class.java)
             .createPendingIntent()
 
+        val snoozeIntent = Intent(context, ReminderReceiver::class.java).apply {
+            action = ReminderReceiver.SNOOZE
+            putExtra("noteId", noteId)
+            putExtra("name", notificationTitle)
+            putExtra("notificationId", reminderId.toInt())
+        }
+        val snooze = PendingIntent.getBroadcast(
+            context, reminderId.toInt(), snoozeIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val notification = NotificationCompat.Builder(context, App.REMINDERS_CHANNEL_ID)
             .setContentText(notificationTitle)
             .setContentTitle(context.getString(R.string.notification_reminder_fired))
             .setSmallIcon(R.drawable.ic_notification_icon)
             .setContentIntent(pendingIntent)
+            .addAction(0, context.getString(R.string.extra_snooze), snooze)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .build()

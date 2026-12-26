@@ -117,4 +117,10 @@
             android:id="@+id/action_share"
             android:title="@string/action_share"
             app:showAsAction="never"/>
+    <item android:id="@+id/action_version_history" android:title="@string/extra_history"
+        android:visible="false" app:showAsAction="never"/>
+    <item android:id="@+id/action_draw" android:title="@string/extra_draw"
+        android:visible="false" app:showAsAction="never"/>
+    <item android:id="@+id/action_extract_text" android:title="@string/extra_ocr"
+        android:visible="false" app:showAsAction="never"/>
 </menu>

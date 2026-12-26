@@ -1,0 +1,5 @@
+Add combined search filters and local note version history.
+Draw on blank pages or annotate photos.
+Extract Dutch and English text from photos on the device.
+Create notes and checklists from the home screen widget.
+Snooze reminder notifications for ten minutes.

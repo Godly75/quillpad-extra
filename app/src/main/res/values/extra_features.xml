@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="extra_filters">Search filters</string>
+    <string name="extra_color">Color</string>
+    <string name="extra_label">Label</string>
+    <string name="extra_reminder">Reminder</string>
+    <string name="extra_type">Note type</string>
+    <string name="extra_any">Any</string>
+    <string name="extra_with_reminder">With reminder</string>
+    <string name="extra_without_reminder">Without reminder</string>
+    <string name="extra_text">Text note</string>
+    <string name="extra_checklist">Checklist</string>
+    <string name="extra_with_image">With image</string>
+    <string name="extra_clear_filters">Clear filters</string>
+    <string name="extra_history">Version history</string>
+    <string name="extra_history_empty">No earlier versions saved yet.</string>
+    <string name="extra_history_restore">Restore this version?</string>
+    <string name="extra_restore">Restore</string>
+    <string name="extra_draw">Draw or annotate</string>
+    <string name="extra_draw_blank">Draw on a blank page</string>
+    <string name="extra_draw_photo">Annotate a photo</string>
+    <string name="extra_choose_photo">Choose a photo</string>
+    <string name="extra_undo">Undo</string>
+    <string name="extra_ocr">Extract text from photo</string>
+    <string name="extra_ocr_empty">No text was recognized.</string>
+    <string name="extra_ocr_error">Could not recognize text from this image.</string>
+    <string name="extra_ocr_review">Review recognized text</string>
+    <string name="extra_new_note">New note</string>
+    <string name="extra_new_list">New checklist</string>
+    <string name="extra_snooze">Snooze 10 minutes</string>
+    <string name="extra_notifications_disabled">Notifications are disabled. Enable them in system settings to receive reminders.</string>
+    <string name="extra_photo_error">Could not open or save the image.</string>
+</resources>

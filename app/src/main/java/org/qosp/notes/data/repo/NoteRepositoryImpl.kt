@@ -7,6 +7,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import me.msoul.datastore.defaultOf
+import org.qosp.notes.data.history.NoteHistoryStore
 import org.qosp.notes.data.dao.IdMappingDao
 import org.qosp.notes.data.dao.NoteDao
 import org.qosp.notes.data.dao.ReminderDao
@@ -46,7 +47,8 @@ class NoteRepositoryImpl(
     private val synchronizeNotes: SynchronizeNotes,
     private val processRemoteActions: ProcessRemoteActions,
     private val syncingScope: SyncScope,
-    private val toaster: Toaster
+    private val toaster: Toaster,
+    private val history: NoteHistoryStore? = null,
 ) : NoteRepository {
 
     private val tag = NoteRepositoryImpl::class.java.simpleName
@@ -222,6 +224,13 @@ class NoteRepositoryImpl(
 
     private suspend fun updateNote(note: Note, sync: Boolean) {
         Log.d(tag, "updateNote: Updating note ID=${note.id}, title='${note.title}'")
+        if (history?.snapshotDue(note.id) == true) {
+            noteDao.getById(note.id).first()?.let { previous ->
+                if (previous.title != note.title || previous.content != note.content || previous.taskList != note.taskList || previous.isList != note.isList) {
+                    history.save(previous)
+                }
+            }
+        }
         noteDao.update(note.toEntity())
         if (note.isLocalOnly.not() && backendProvider.isSyncing && sync) {
             processRemoteActions(note.id, Update(note))
@@ -272,6 +281,7 @@ class NoteRepositoryImpl(
         Log.d(tag, "deleteNotes: Permanently deleting ${notes.size} notes")
         val array = notes.map { it.toEntity() }.toTypedArray()
         noteDao.delete(*array)
+        notes.forEach { history?.delete(it.id) }
         if (sync) notes.filterNot { it.isLocalOnly }.forEach {
             processRemoteActions(it.id, Delete(it))
         }
@@ -289,6 +299,7 @@ class NoteRepositoryImpl(
         Log.d(tag, "permanentlyDeleteNotesInBin: Permanently deleting ${noteIds.size} notes from bin")
         idMappingDao.deleteByLocalId(*noteIds)
         noteDao.permanentlyDeleteNotesInBin()
+        noteIds.forEach { history?.delete(it) }
     }
 
     override fun getById(noteId: Long): Flow<Note?> {

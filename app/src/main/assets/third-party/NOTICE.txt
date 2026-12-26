@@ -1,0 +1,24 @@
+Quillpad Extra photo text recognition
+
+Tesseract4Android 4.9.0
+https://github.com/adaptech-cz/Tesseract4Android/tree/4.9.0
+Licensed under Apache License 2.0. See Tesseract4Android-LICENSE.txt.
+
+Tesseract OCR
+https://github.com/tesseract-ocr/tesseract
+See Tesseract-LICENSE.txt.
+
+Leptonica
+https://github.com/DanBloomberg/leptonica
+See Leptonica-LICENSE.txt.
+
+libpng
+https://github.com/pnggroup/libpng
+See libpng-LICENSE.txt.
+
+This software is based in part on the work of the Independent JPEG Group.
+See libjpeg-README.txt for its conditions and attribution.
+
+Dutch and English recognition models are from tessdata_fast 4.1.0.
+https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0
+See ../tessdata/LICENSE.

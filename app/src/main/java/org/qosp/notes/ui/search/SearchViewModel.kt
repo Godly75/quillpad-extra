@@ -1,14 +1,12 @@
 package org.qosp.notes.ui.search
 
-import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import org.qosp.notes.data.model.Note
-import org.qosp.notes.data.model.Notebook
+import org.qosp.notes.data.model.Tag
 import org.qosp.notes.data.repo.NoteRepository
 import org.qosp.notes.data.repo.NotebookRepository
 import org.qosp.notes.data.sync.core.BackendProvider
@@ -22,44 +20,32 @@ class SearchViewModel(
     preferenceRepository: PreferenceRepository,
     backendProvider: BackendProvider,
 ) : AbstractNotesViewModel(preferenceRepository, backendProvider) {
-    private val searchKeyData: MutableStateFlow<String> = MutableStateFlow("")
-
+    private val searchKeyData = MutableStateFlow("")
+    val filters = MutableStateFlow(NoteFilters())
+    var availableTags: List<Tag> = emptyList()
+        private set
     var isFirstLoad = true
 
     override val provideNotes = { sortMethod: SortMethod ->
-        notebookRepository.getAll().distinctUntilChanged().flatMapLatest { notebooks ->
-            searchKeyData.debounce(300).flatMapLatest { searchKey ->
-                noteRepository
-                    .getAll(sortMethod)
-                    .map { notes ->
-                        getSearchResults(
-                            searchKey.trim(),
-                            notes,
-                            notebooks
-                        )
-                    }
+        combine(
+            notebookRepository.getAll().distinctUntilChanged(),
+            searchKeyData.debounce(300),
+            filters,
+            noteRepository.getAll(sortMethod),
+        ) { notebooks, query, filter, notes ->
+            availableTags = notes.flatMap { it.tags }.distinctBy { it.id }.sortedBy { it.name.lowercase() }
+            val key = query.trim()
+            if (key.isEmpty() && !filter.active) emptyList()
+            else notes.filter { note ->
+                fun String.matches() = contains(key, ignoreCase = true)
+                filter.matches(note) && (key.isEmpty() ||
+                    (if (note.isList) note.taskList.any { it.content.matches() } else note.content.matches()) ||
+                    note.title.matches() || note.attachments.any { it.description.matches() } ||
+                    note.tags.any { it.name.matches() } ||
+                    notebooks.any { it.name.matches() && it.id == note.notebookId })
             }
         }
     }
 
-    private fun getSearchResults(
-        searchKey: String,
-        notes: List<Note>,
-        notebooks: List<Notebook>,
-    ): List<Note> = notes.filter { note ->
-        fun String.matches(): Boolean = contains(searchKey, true)
-
-        when (note.isList) {
-            true -> note.taskList.any { it.content.matches() }
-            false -> note.content.matches()
-        } ||
-            note.title.matches() ||
-            note.attachments.any { it.description.matches() } ||
-            note.tags.any { it.name.matches() } ||
-            notebooks.any { it.name.matches() && it.id == note.notebookId }
-    }
-
-    fun setSearchQuery(query: String) = viewModelScope.launch {
-        searchKeyData.emit(query)
-    }
+    fun setSearchQuery(query: String) { searchKeyData.value = query }
 }

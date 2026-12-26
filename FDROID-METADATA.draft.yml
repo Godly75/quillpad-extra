@@ -6,21 +6,22 @@ License: GPL-3.0-only
 SourceCode: https://github.com/Godly75/quillpad-extra
 IssueTracker: https://github.com/Godly75/quillpad-extra/issues
 Changelog: https://github.com/Godly75/quillpad-extra/releases
-Summary: Markdown notes and nested checklists
+Summary: Notes, nested checklists and offline photo tools
 Description: |-
   Quillpad extra is an independent fork of Quillpad with one-level nested
   checklist items. It supports Markdown notes, notebooks, tags, reminders,
-  attachments, backups and optional Nextcloud synchronization.
+  attachments, local version history, drawing, offline photo text recognition,
+  search filters, quick capture widgets, backups and optional Nextcloud synchronization.
 RepoType: git
 Repo: https://github.com/Godly75/quillpad-extra.git
 Builds:
-  - versionName: 1.5.17-extra.1
-    versionCode: 61
-    commit: 1.5.17-extra.1
+  - versionName: 1.5.17-extra.2
+    versionCode: 62
+    commit: 1.5.17-extra.2
     subdir: app
     gradle:
       - yes
 AutoUpdateMode: None
 UpdateCheckMode: None
-CurrentVersion: 1.5.17-extra.1
-CurrentVersionCode: 61
+CurrentVersion: 1.5.17-extra.2
+CurrentVersionCode: 62

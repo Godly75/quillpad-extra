@@ -2,4 +2,4 @@ Quillpad extra is an independent open-source fork of Quillpad. It adds one level
 
 Indent an item by swiping towards the end of the row. Outdent a subitem by swiping towards the start. Tap the drag handle for item actions or drag it vertically to reorder.
 
-The app also supports Markdown notes, task lists, notebooks, tags, reminders, attachments, search, backups and optional Nextcloud synchronization. Synchronization requires a compatible Nextcloud Notes server.
+The app also supports Markdown notes, task lists, notebooks, tags, reminders, attachments, search filters, local version history, drawing on photos, offline Dutch and English photo text recognition, quick capture widgets, backups and optional Nextcloud synchronization. Synchronization requires a compatible Nextcloud Notes server.

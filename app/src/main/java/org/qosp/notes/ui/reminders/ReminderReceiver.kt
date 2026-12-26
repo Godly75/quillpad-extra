@@ -21,6 +21,10 @@ class ReminderReceiver : BroadcastReceiver(), KoinComponent {
                     reminderManager.rescheduleAll()
                 }
             }
+            SNOOZE -> {
+                val noteId = intent.getLongExtra("noteId", -1)
+                if (noteId > 0) reminderManager.snooze(noteId, intent.getStringExtra("name").orEmpty(), intent.getIntExtra("notificationId", 0))
+            }
             REMINDER_HAS_FIRED -> {
                 val reminderId = intent.extras?.getLong("reminderId") ?: return@runBlocking
                 val noteId = intent.extras?.getLong("noteId") ?: return@runBlocking
@@ -30,6 +34,7 @@ class ReminderReceiver : BroadcastReceiver(), KoinComponent {
     }
 
     companion object {
+        const val SNOOZE = "${BuildConfig.APPLICATION_ID}.SNOOZE"
         const val REMINDER_HAS_FIRED = "${BuildConfig.APPLICATION_ID}.REMINDER_HAS_FIRED"
     }
 }

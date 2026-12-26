@@ -35,6 +35,13 @@ class NotesWidgetProvider : AppWidgetProvider() {
             }
             views.setRemoteAdapter(R.id.widget_notes_list, serviceIntent)
 
+            fun quickAction(action: String, requestCode: Int): PendingIntent = PendingIntent.getActivity(
+                context, requestCode, Intent(context, MainActivity::class.java).setAction(action),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_new_note, quickAction("org.qosp.notes.NEW_NOTE", 101))
+            views.setOnClickPendingIntent(R.id.widget_new_list, quickAction("org.qosp.notes.NEW_CHECKLIST", 102))
+
             val clickIntent = Intent(context, MainActivity::class.java)
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0

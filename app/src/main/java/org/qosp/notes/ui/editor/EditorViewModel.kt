@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.msoul.datastore.defaultOf
+import org.qosp.notes.data.history.NoteVersion
 import org.qosp.notes.data.model.Attachment
 import org.qosp.notes.data.model.Note
 import org.qosp.notes.data.model.NoteColor
@@ -106,6 +107,19 @@ class EditorViewModel(
             moveCheckedItems = preferenceRepository.get<MoveCheckedItems>().first() == MoveCheckedItems.YES
         }
     }
+
+    fun appendRecognizedText(text: String) = update { note ->
+        val now = Instant.now().epochSecond
+        if (note.isList) {
+            var nextId = (note.taskList.maxOfOrNull { it.id } ?: -1L) + 1
+            val added = text.lines().filter { it.isNotBlank() }.map { NoteTask(nextId++, it.trim(), false) }
+            note.copy(taskList = note.taskList + added, modifiedDate = now)
+        } else {
+            note.copy(content = listOf(note.content, text).filter { it.isNotBlank() }.joinToString("\n"), modifiedDate = now)
+        }
+    }
+
+    fun restoreVersion(version: NoteVersion) = update { note -> version.applyTo(note) }
 
     fun setNoteTitle(title: String) = update { note ->
         note.copy(
