@@ -287,14 +287,15 @@ class TaskViewHolder(
 
     fun requestFocus() = beginEditing()
 
-    fun bind(task: NoteTask, markdownEnabled: Boolean) {
+    fun bind(task: NoteTask, markdownEnabled: Boolean, compactDepths: List<Int> = emptyList()) {
         setMarkdownEnabled(markdownEnabled)
         boundTaskId = task.id
         taskDepth = task.depth
         taskColor = task.color
         val horizontal = if (inPreview) 0 else 16.dp()
         val vertical = if (inPreview) 4.dp() else 0.dp()
-        binding.root.setPaddingRelative(horizontal + taskDepth * 24.dp(), vertical, horizontal, vertical)
+        val barsHeight = binding.root.setCompactDepths(compactDepths, defaultTextColors.defaultColor)
+        binding.root.setPaddingRelative(horizontal + taskDepth * 24.dp(), vertical, horizontal, vertical + barsHeight)
         val color = task.color.taskTextColor(context)
         if (color == null) {
             binding.textView.setTextColor(defaultTextColors)

@@ -1,0 +1,1 @@
+Fix imported note colors for archive exports.

@@ -423,6 +423,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             (viewHolder as? TaskViewHolder)?.let {
                 if (it.isBeingMoved) it.isBeingMoved = false
             }
+            tasksAdapter.setCompactDrag(false)
             dragBefore?.let { recordTaskChange(it) }
             dragBefore = null
             model.updateTaskList(tasksAdapter.tasks)
@@ -686,6 +687,8 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             object : TaskRecyclerListener {
                 override fun onDrag(viewHolder: TaskViewHolder) {
                     dragBefore = tasksAdapter.tasks.toList()
+                    val index = tasksAdapter.taskIndexAt(viewHolder.bindingAdapterPosition)
+                    if (tasksAdapter.tasks.getOrNull(index)?.depth == 0) tasksAdapter.setCompactDrag(true)
                     itemTouchHelper.startDrag(viewHolder)
                 }
 

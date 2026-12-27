@@ -25,6 +25,7 @@ class TasksAdapter(
 
     private var fontSize: Float = -1.0f
     private var completedExpanded = false
+    private var compactDrag = false
     private var rows: List<TaskDisplayRow> = emptyList()
     var tasks: MutableList<NoteTask> = mutableListOf()
 
@@ -80,7 +81,7 @@ class TasksAdapter(
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val row = rows[position]) {
             is TaskDisplayRow.Item -> (holder as TaskViewHolder).apply {
-                bind(row.task, markdownEnabled)
+                bind(row.task, markdownEnabled, row.compactDepths)
                 isEnabled = editingEnabled
             }
             is TaskDisplayRow.Completed -> (holder as CompletedHeaderHolder).apply {
@@ -105,9 +106,15 @@ class TasksAdapter(
         refreshRows(notify = true, useDiff = useDiff)
     }
 
+    fun setCompactDrag(enabled: Boolean) {
+        if (compactDrag == enabled) return
+        compactDrag = enabled
+        refreshRows()
+    }
+
     fun refreshRows(notify: Boolean = true, useDiff: Boolean = true) {
         val old = rows
-        rows = TaskDisplayRows.build(tasks, groupCompleted = !inPreview, expanded = completedExpanded)
+        rows = TaskDisplayRows.build(tasks, groupCompleted = !inPreview, expanded = completedExpanded, compactGroups = compactDrag)
         if (!notify) return
         if (useDiff) DiffUtil.calculateDiff(RowDiff(old, rows)).dispatchUpdatesTo(this)
         else notifyDataSetChanged()
@@ -134,10 +141,13 @@ class TasksAdapter(
             return if (a is TaskDisplayRow.Item && b is TaskDisplayRow.Item) a.task.id == b.task.id
             else a is TaskDisplayRow.Completed && b is TaskDisplayRow.Completed
         }
+        override fun getChangePayload(oldItemPosition: Int, newItemPosition: Int): Any? =
+            if (old[oldItemPosition] is TaskDisplayRow.Item && new[newItemPosition] is TaskDisplayRow.Item) Unit else null
+
         override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
             val a = old[oldItemPosition]
             val b = new[newItemPosition]
-            return if (a is TaskDisplayRow.Item && b is TaskDisplayRow.Item) a.task == b.task else a == b
+            return if (a is TaskDisplayRow.Item && b is TaskDisplayRow.Item) a.task == b.task && a.compactDepths == b.compactDepths else a == b
         }
     }
 }

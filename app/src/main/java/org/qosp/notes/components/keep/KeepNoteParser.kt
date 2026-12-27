@@ -49,16 +49,18 @@ object KeepNoteParser {
                 .filter { it.path.isNotBlank() }, obj.bool("isTrashed"))
     }
 
-    private fun color(value: String): NoteColor = when (value.uppercase()) {
-        "CORAL" -> NoteColor.Red
-        "PEACH", "CLAY" -> NoteColor.Orange
-        "SAND" -> NoteColor.Yellow
-        "MINT", "SAGE" -> NoteColor.Green
-        "FOG", "CHALK" -> NoteColor.Gray
-        "DUSK", "LAVENDER" -> NoteColor.Purple
-        "BLOSSOM" -> NoteColor.Pink
-        "SKY" -> NoteColor.Blue
-        "COCOA" -> NoteColor.Brown
+private fun color(value: String): NoteColor = when (value.trim().uppercase()) {
+        "RED", "CORAL" -> NoteColor.Red
+        "ORANGE", "PEACH", "CLAY" -> NoteColor.Orange
+        "YELLOW", "SAND" -> NoteColor.Yellow
+        "GREEN", "MINT", "SAGE" -> NoteColor.Green
+        "TEAL" -> NoteColor.Teal
+        "CYAN" -> NoteColor.Cyan
+        "BLUE", "SKY", "CERULEAN" -> NoteColor.Blue
+        "PURPLE", "DUSK", "LAVENDER" -> NoteColor.Purple
+        "PINK", "BLOSSOM" -> NoteColor.Pink
+        "BROWN", "COCOA" -> NoteColor.Brown
+        "GRAY", "GREY", "FOG", "CHALK" -> NoteColor.Gray
         else -> NoteColor.Default
     }
 }

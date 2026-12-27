@@ -48,4 +48,17 @@ class KeepReimportTest {
         assertFalse(KeepImportMatcher.legacyIdentityMatches(source, old.copy(title = "Other")))
         assertFalse(KeepImportMatcher.legacyIdentityMatches(source, old.copy(isDeleted = true)))
     }
+
+    @Test fun mapsActualExportColorNames() {
+        val colors = mapOf(
+            "RED" to NoteColor.Red, "ORANGE" to NoteColor.Orange, "YELLOW" to NoteColor.Yellow,
+            "GREEN" to NoteColor.Green, "TEAL" to NoteColor.Teal, "BLUE" to NoteColor.Blue,
+            "CERULEAN" to NoteColor.Blue, "PURPLE" to NoteColor.Purple, "PINK" to NoteColor.Pink,
+            "BROWN" to NoteColor.Brown, "DEFAULT" to NoteColor.Default,
+        )
+        for ((name, expected) in colors) {
+            val parsed = KeepNoteParser.parse("""{"textContent":"Example","color":"$name"}""")!!
+            assertEquals(name, expected, parsed.note.color)
+        }
+    }
 }

@@ -42,4 +42,18 @@ class TaskDisplayRowsTest {
         assertTrue(TaskIndentPolicy.reached(100f, 400))
         assertFalse(TaskIndentPolicy.reached(100f, 0))
     }
+
+    @Test fun compactDragKeepsGroupsTogetherAndRestoresRows() {
+        val grouped = listOf(
+            NoteTask(1, "First", false), NoteTask(2, "Child", false).atDepth(1),
+            NoteTask(3, "Deep", false).atDepth(2), NoteTask(4, "Second", false),
+            NoteTask(5, "Other child", false).atDepth(1), NoteTask(6, "Last", false),
+        )
+        val compact = TaskDisplayRows.build(grouped, true, false, compactGroups = true)
+            .filterIsInstance<TaskDisplayRow.Item>()
+        assertEquals(listOf(0, 3, 5), compact.map { it.index })
+        assertEquals(listOf(1, 2), compact[0].compactDepths)
+        assertEquals(listOf(1), compact[1].compactDepths)
+        assertEquals(6, TaskDisplayRows.build(grouped, true, false).size)
+    }
 }
