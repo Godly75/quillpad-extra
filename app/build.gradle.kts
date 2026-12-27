@@ -10,6 +10,9 @@ plugins {
     alias(libs.plugins.navigationSafeArgs)
 }
 
+// Opt in to smaller, independently installable ARM test APKs with -PphoneTest=true.
+val phoneTestBuild = providers.gradleProperty("phoneTest").orNull == "true"
+
 // Do not use build-in kotlin until this issue is resolved:
 // https://github.com/google/ksp/issues/3053
 android {
@@ -94,6 +97,29 @@ android {
                 debugSymbolLevel = "FULL"
             }
             buildConfigField("boolean", "TESTLAB_BUILD", testLabBuild)
+        }
+        if (phoneTestBuild) {
+            create("phoneTest") {
+                initWith(getByName("release"))
+                applicationIdSuffix = ".debug"
+                versionNameSuffix = "-phone-test"
+                signingConfig = signingConfigs.getByName("debug")
+                matchingFallbacks += listOf("release")
+                optimization {
+                    enable = true
+                }
+            }
+        }
+    }
+
+    if (phoneTestBuild) {
+        splits {
+            abi {
+                isEnable = true
+                reset()
+                include("arm64-v8a", "armeabi-v7a")
+                isUniversalApk = false
+            }
         }
     }
 
