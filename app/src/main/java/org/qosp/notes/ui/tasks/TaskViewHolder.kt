@@ -34,14 +34,17 @@ import kotlin.math.abs
 class TaskViewHolder(
     private val context: Context,
     private val binding: LayoutTaskBinding,
-    listener: TaskRecyclerListener?,
+    private val listener: TaskRecyclerListener?,
     private val inPreview: Boolean,
     private val markwon: Markwon,
 ) : RecyclerView.ViewHolder(binding.root) {
 
     private var isContentLoaded: Boolean = false
     private var isChecked: Boolean = false
-    private var isSubtask: Boolean = false
+    private var taskDepth: Int = 0
+    private var taskColor = org.qosp.notes.data.model.NoteColor.Default
+    private val defaultTextColors = binding.textView.textColors
+    private val defaultEditColors = binding.editText.textColors
 
     init {
         with(binding) {
@@ -69,50 +72,23 @@ class TaskViewHolder(
                 with(ConstraintSet()) {
                     clone(root)
                     connect(textView.id, ConstraintSet.START, checkBox.id, ConstraintSet.END, 0)
-                    connect(textView.id, ConstraintSet.END, dragHandle.id, ConstraintSet.START, 16.dp())
+                    connect(textView.id, ConstraintSet.END, taskOptions.id, ConstraintSet.START, 8.dp())
                     applyTo(root)
                 }
             }
 
             dragHandle.isVisible = !inPreview
+            taskOptions.isVisible = !inPreview
 
-            @SuppressLint("ClickableViewAccessibility")
             if (listener != null && !inPreview) {
-                dragHandle.setOnTouchListener { view, event ->
-                    when (event.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> {
-                            touchStartY = event.rawY
-                            dragging = false
-                        }
-                        MotionEvent.ACTION_MOVE -> if (!dragging &&
-                            abs(event.rawY - touchStartY) > ViewConfiguration.get(context).scaledTouchSlop
-                        ) {
-                            dragging = true
-                            listener.onDrag(this@TaskViewHolder)
-                        }
-                        MotionEvent.ACTION_UP -> if (!dragging) view.performClick()
-                    }
+                dragHandle.contentDescription = context.getString(R.string.task_drag)
+                @SuppressLint("ClickableViewAccessibility")
+                dragHandle.setOnTouchListener { _, event ->
+                    if (event.actionMasked == MotionEvent.ACTION_DOWN) listener.onDrag(this@TaskViewHolder)
                     true
                 }
-                dragHandle.contentDescription = context.getString(R.string.task_options_and_drag)
-                dragHandle.setOnClickListener {
-                    val position = bindingAdapterPosition
-                    if (position == RecyclerView.NO_POSITION) return@setOnClickListener
-                    PopupMenu(context, dragHandle).apply {
-                        menu.add(0, 1, 0, if (isSubtask) R.string.task_outdent else R.string.task_indent)
-                            .isEnabled = isSubtask || listener.canIndent(position)
-                        menu.add(0, 2, 1, R.string.task_delete)
-                        setOnMenuItemClickListener { item ->
-                            val current = bindingAdapterPosition
-                            if (current == RecyclerView.NO_POSITION) return@setOnMenuItemClickListener false
-                            when (item.itemId) {
-                                1 -> listener.onIndentChanged(current, !isSubtask)
-                                2 -> listener.onDelete(current)
-                            }
-                            true
-                        }
-                    }.show()
-                }
+                taskOptions.contentDescription = context.getString(R.string.task_options)
+                taskOptions.setOnClickListener { showOptions() }
 
                 checkBox.setOnClickListener {
                     listener.onTaskStatusChanged(bindingAdapterPosition, checkBox.isChecked)
@@ -143,8 +119,6 @@ class TaskViewHolder(
         }
     }
 
-    private var touchStartY = 0f
-    private var dragging = false
 
     private val colorMaskDrag = context.resolveAttribute(R.attr.colorHighlightMask) ?: Color.TRANSPARENT
     var taskBackgroundColor = Color.TRANSPARENT
@@ -169,11 +143,49 @@ class TaskViewHolder(
             field = enabled
             with(binding) {
                 dragHandle.isVisible = enabled
+                taskOptions.isVisible = enabled
                 editText.isVisible = enabled && !isChecked
                 textView.isVisible = !enabled || isChecked
                 textView.isEnabled = !isChecked
             }
         }
+
+    fun showOptions() {
+        val actions = listener ?: return
+        val position = bindingAdapterPosition
+        if (position == RecyclerView.NO_POSITION) return
+        PopupMenu(context, binding.taskOptions).apply {
+            menu.add(0, 1, 0, R.string.task_indent).isEnabled = actions.canIndent(position)
+            menu.add(0, 2, 1, R.string.task_outdent).isEnabled = taskDepth > 0
+            val colors = menu.addSubMenu(0, 3, 2, R.string.task_color)
+            org.qosp.notes.data.model.NoteColor.entries.forEachIndexed { index, color ->
+                colors.add(1, 100 + index, index, color.name).isCheckable = true
+            }
+            colors.setGroupCheckable(1, true, true)
+            colors.findItem(100 + taskColor.ordinal)?.isChecked = true
+            val formats = menu.addSubMenu(0, 4, 3, R.string.task_format)
+            formats.add(0, 5, 0, R.string.action_insert_bold_text)
+            formats.add(0, 6, 1, R.string.action_insert_italics)
+            formats.add(0, 7, 2, R.string.action_insert_strikethrough)
+            menu.add(0, 8, 4, R.string.task_delete)
+            setOnMenuItemClickListener { item ->
+                val current = bindingAdapterPosition
+                if (current == RecyclerView.NO_POSITION) return@setOnMenuItemClickListener false
+                when (item.itemId) {
+                    1 -> actions.onIndentChanged(current, true)
+                    2 -> actions.onIndentChanged(current, false)
+                    5 -> actions.onTaskFormatChanged(current, "**")
+                    6 -> actions.onTaskFormatChanged(current, "*")
+                    7 -> actions.onTaskFormatChanged(current, "~~")
+                    8 -> actions.onDelete(current)
+                    in 100 until 100 + org.qosp.notes.data.model.NoteColor.entries.size ->
+                        actions.onTaskColorChanged(current, org.qosp.notes.data.model.NoteColor.entries[item.itemId - 100])
+                    else -> return@setOnMenuItemClickListener false
+                }
+                true
+            }
+        }.show()
+    }
 
     private fun setContent(isChecked: Boolean, text: String? = null) = with(binding) {
         // Needed so the textChangedListener does nothing for input not by the user
@@ -201,9 +213,9 @@ class TaskViewHolder(
     private fun setTextViewText(text: String, isChecked: Boolean) {
         binding.textView.text.toSpannable().clearSpans()
         if (isChecked && text.isNotBlank()) {
-            markwon.setMarkdown(binding.textView, "~~${text.trim()}~~")
+            markwon.setMarkdown(binding.textView, "~~" + text.trim() + "~~")
         } else {
-            binding.textView.text = text
+            markwon.setMarkdown(binding.textView, text)
         }
     }
 
@@ -212,10 +224,19 @@ class TaskViewHolder(
     fun requestFocus() = binding.editText.requestFocusAndKeyboard()
 
     fun bind(task: NoteTask) {
-        isSubtask = task.isSubtask
+        taskDepth = task.depth
+        taskColor = task.color
         val horizontal = if (inPreview) 0 else 16.dp()
         val vertical = if (inPreview) 4.dp() else 0
-        binding.root.setPaddingRelative(horizontal + if (isSubtask) 24.dp() else 0, vertical, horizontal, vertical)
+        binding.root.setPaddingRelative(horizontal + taskDepth * 24.dp(), vertical, horizontal, vertical)
+        val color = task.color.taskTextColor(context)
+        if (color == null) {
+            binding.textView.setTextColor(defaultTextColors)
+            binding.editText.setTextColor(defaultEditColors)
+        } else {
+            binding.textView.setTextColor(color)
+            binding.editText.setTextColor(color)
+        }
         setContent(task.isDone, task.content)
     }
 }

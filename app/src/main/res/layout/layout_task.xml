@@ -36,7 +36,7 @@
             android:scrollHorizontally="false"
             android:visibility="gone"
             app:layout_constraintStart_toEndOf="@id/check_box_preview"
-            app:layout_constraintEnd_toStartOf="@id/drag_handle"
+            app:layout_constraintEnd_toStartOf="@id/task_options"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintHorizontal_bias="0.0"/>
@@ -53,16 +53,31 @@
             android:scrollHorizontally="false"
             android:visibility="gone"
             app:layout_constraintStart_toEndOf="@id/check_box"
-            app:layout_constraintEnd_toStartOf="@id/drag_handle"
+            app:layout_constraintEnd_toStartOf="@id/task_options"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintHorizontal_bias="0.0"/>
 
+    <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/task_options"
+            android:layout_width="40dp"
+            android:layout_height="48dp"
+            android:padding="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_task_options"
+            android:contentDescription="@string/task_options"
+            android:visibility="gone"
+            app:layout_constraintEnd_toStartOf="@id/drag_handle"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintTop_toTopOf="parent"/>
+
     <androidx.appcompat.widget.AppCompatImageView
             android:id="@+id/drag_handle"
             android:src="@drawable/ic_handle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="40dp"
+            android:layout_height="48dp"
+            android:padding="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:visibility="gone"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintBottom_toBottomOf="parent"

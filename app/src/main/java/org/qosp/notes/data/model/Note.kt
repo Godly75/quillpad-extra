@@ -96,34 +96,43 @@ data class Note(
         }
     }
 
-    fun stringToTaskList(): List<NoteTask> {
-        var nextId = 0L
+    private fun indentationDepth(prefix: String, previousDepth: Int): Int {
+        val width = prefix.count { it == ' ' } + 4 * prefix.count { it == '\t' }
+        val requested = (width + 3) / 4
+        return minOf(requested, 2, (previousDepth + 1).coerceAtLeast(0))
+    }
 
-        return content
-            .lines()
-            .map {
-                val indented = nextId > 0 && (it.startsWith("    ") || it.startsWith("\t"))
-                NoteTask(nextId++, it.trim(), false, indented)
-            }
+    fun stringToTaskList(): List<NoteTask> {
+        val tasks = mutableListOf<NoteTask>()
+        content.lines().forEachIndexed { index, line ->
+            val prefix = line.takeWhile { it == ' ' || it == '\t' }
+            val depth = indentationDepth(prefix, tasks.lastOrNull()?.depth ?: -1)
+            tasks.add(NoteTask(index.toLong(), line.trim(), false).atDepth(depth))
+        }
+        return tasks
     }
 
     fun mdToTaskList(content: String): List<NoteTask> {
-        val regex = Regex("^([ \\t]*)[-+*] *\\[([ xX])](.*)$")
+        val pattern = Regex("""^([ \t]*)[-+*] *\[([ xX])](.*)$""")
+        val colorPattern = Regex("""\s*<!-- quillpad-color:([A-Za-z]+) -->\s*$""")
         val tasks = mutableListOf<NoteTask>()
         content.lines().forEachIndexed { index, line ->
-            val result = regex.find(line)
-            val task = result?.let {
-                val checked = it.groupValues[2].lowercase() == "x"
-                NoteTask(
-                    id = index.toLong(),
-                    content = it.groupValues[3].trim(),
-                    isDone = checked,
-                    isSubtask = tasks.isNotEmpty() && it.groupValues[1].isNotEmpty(),
-                )
-            } ?: tasks.removeLastOrNull()?.let { t -> t.copy(content = t.content + line.trim()) }
-            task?.let { tasks.add(it) }
+            val match = pattern.find(line)
+            if (match != null) {
+                val depth = indentationDepth(match.groupValues[1], tasks.lastOrNull()?.depth ?: -1)
+                val raw = match.groupValues[3].trim()
+                val colorMatch = colorPattern.find(raw)
+                val color = colorMatch?.groupValues?.get(1)?.let { name ->
+                    NoteColor.entries.find { it.name.equals(name, ignoreCase = true) }
+                }
+                val text = if (color != null && colorMatch != null) raw.removeRange(colorMatch.range).trimEnd() else raw
+                tasks.add(NoteTask(index.toLong(), text, match.groupValues[2].equals("x", true), color = color ?: NoteColor.Default).atDepth(depth))
+            } else if (line.isNotBlank() && tasks.isNotEmpty()) {
+                val last = tasks.removeAt(tasks.lastIndex)
+                tasks.add(last.copy(content = last.content + "\n" + line.trim()))
+            }
         }
-        return tasks.toList()
+        return tasks
     }
 
     fun toStorableContent(): String {
@@ -136,8 +145,9 @@ data class Note(
     fun taskListToMd(): String {
         return taskList.joinToString("\n") {
             val prefix = if (it.isDone) "- [x]" else "- [ ]"
-            val indent = if (it.isSubtask) "    " else ""
-            "$indent$prefix ${it.content.trim()}"
+            val indent = "    ".repeat(it.depth)
+            val color = if (it.color == NoteColor.Default) "" else " <!-- quillpad-color:" + it.color.name + " -->"
+            indent + prefix + " " + it.content.trim() + color
         }
     }
 
@@ -147,8 +157,7 @@ data class Note(
                 withCheckmarks -> if (it.isDone) "☑ " else "☐ "
                 else -> ""
             }
-            val indent = if (it.isSubtask) "    " else ""
-            "$indent$prefix${it.content.trim()}"
+            "    ".repeat(it.depth) + prefix + it.content.trim()
         }
     }
 

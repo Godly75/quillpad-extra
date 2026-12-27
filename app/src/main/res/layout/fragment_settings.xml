@@ -212,6 +212,13 @@
                     app:iconSrc="@drawable/ic_notebook"/>
 
             <org.qosp.notes.ui.utils.views.PreferenceView
+                android:id="@+id/setting_left_swipe"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:text="@string/task_left_swipe"
+                app:iconSrc="@drawable/ic_handle"/>
+
+            <org.qosp.notes.ui.utils.views.PreferenceView
                 android:id="@+id/setting_move_checked_items"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

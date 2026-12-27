@@ -1,19 +1,22 @@
 # Nested checklists
 
-The local customization adds one level of subitems to checklist notes.
+Checklist notes support two levels of nested items.
 
 ## Editing
 
-- Swipe an item towards the end of the row to indent it. In a left-to-right layout, swipe right.
-- Swipe a subitem towards the start to make it a top-level item. Swiping a top-level item towards the start deletes it.
-- Tap the drag handle to open the item menu for indent, outdent or deletion. Drag the handle vertically to reorder.
-- A top-level item with children cannot be indented. Moving a top-level item moves its children with it. Subitems can be reordered within their group.
-- Removing a parent promotes its remaining children to top-level items. Outdenting a subitem places it after its remaining siblings.
+- Swipe right about 40 percent of the row width to indent an item by one level.
+- Use the item options button to indent, outdent, change color, format Markdown or delete.
+- Drag the separate handle vertically to move an item or its entire subtree.
+- Swipe left to run the action selected in Settings > Left swipe action. The default outdents nested items and opens options for top-level items.
+- Available left-swipe actions include showing options, toggling completion, outdenting, choosing a color, moving a block up, deleting and disabling the gesture.
+- Checked items stay in their row by default. The existing Move checked items setting can enable automatic movement for lists without nesting.
 
-The editor and note preview show indentation. Markdown export stores subitems with four leading spaces. Existing saved tasks default to top-level items.
+## Storage
 
-Automatic movement of checked items is skipped for lists containing subitems to preserve their grouping. Synchronization with other clients depends on those clients preserving Markdown indentation. Verify a backup and sync round trip before using important notes.
+Markdown export uses four spaces per nesting level. Item colors are stored in HTML comments such as `<!-- quillpad-color:Blue -->` and restored when reading the checklist. Existing one-level and legacy JSON items remain readable.
+
+Other Markdown clients may handle indentation and color comments differently. Verify a backup and sync round trip before relying on them for important notes.
 
 ## Local verification
 
-Run `gradlew.bat testDebugUnitTest assembleDebug` with JDK 21 and Android SDK Platform 37.0 installed. The debug application ID has the suffix `.debug` so it can be installed alongside the original app and the fork release. No release signing or publication is configured by this change.
+Run `gradle :app:testDebugUnitTest` for hierarchy and persistence tests. For standalone ARM phone test builds, see PHONE-TEST-BUILDS.md. Device gesture behavior requires a phone test.

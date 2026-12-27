@@ -1,5 +1,5 @@
-Quillpad extra is an independent open-source fork of Quillpad. It adds one level of nested checklist items to Markdown notes.
+Quillpad extra is an independent open-source fork of Quillpad. It adds two levels of nested checklist items to Markdown notes.
 
-Indent an item by swiping towards the end of the row. Outdent a subitem by swiping towards the start. Tap the drag handle for item actions or drag it vertically to reorder.
+Swipe right to indent. Configure the left-swipe action in Settings. Use the item options button for color and Markdown formatting, or drag the handle to reorder blocks.
 
 The app also supports Markdown notes, task lists, notebooks, tags, reminders, attachments, search filters, local version history, drawing on photos, offline Dutch and English photo text recognition, quick capture widgets, backups and optional Nextcloud synchronization. Synchronization requires a compatible Nextcloud Notes server.

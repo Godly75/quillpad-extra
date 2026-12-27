@@ -30,4 +30,14 @@
     <string name="extra_snooze">Snooze 10 minutes</string>
     <string name="extra_notifications_disabled">Notifications are disabled. Enable them in system settings to receive reminders.</string>
     <string name="extra_photo_error">Could not open or save the image.</string>
+    <string name="task_options">Item options</string>
+    <string name="task_drag">Drag item or block</string>
+    <string name="task_color">Item color</string>
+    <string name="task_format">Format item</string>
+    <string name="task_left_swipe">Left swipe action</string>
+    <string name="task_swipe_contextual">Outdent or show options</string>
+    <string name="task_swipe_menu">Show item options</string>
+    <string name="task_swipe_toggle">Toggle completion</string>
+    <string name="task_swipe_move_up">Move block up</string>
+    <string name="task_swipe_none">Disabled</string>
 </resources>

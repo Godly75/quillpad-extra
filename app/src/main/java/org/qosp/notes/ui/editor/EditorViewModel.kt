@@ -26,6 +26,7 @@ import org.qosp.notes.data.repo.NotebookRepository
 import org.qosp.notes.preferences.DateFormat
 import org.qosp.notes.preferences.DefaultEditorMode
 import org.qosp.notes.preferences.MoveCheckedItems
+import org.qosp.notes.preferences.LeftSwipeAction
 import org.qosp.notes.preferences.NewNotesSyncable
 import org.qosp.notes.preferences.OpenMediaIn
 import org.qosp.notes.preferences.PreferenceRepository
@@ -42,7 +43,7 @@ class EditorViewModel(
 
     var inEditMode: Boolean = false
     var isNotInitialized = true
-    var moveCheckedItems: Boolean = true
+    var moveCheckedItems: Boolean = false
     private val noteIdFlow: MutableStateFlow<Long?> = MutableStateFlow(null)
     var selectedRange = 0 to 0
 
@@ -62,6 +63,7 @@ class EditorViewModel(
                         editorFontSize = prefs.editorFontSize.fontSize,
                         showFabChangeMode = prefs.showFabChangeMode == ShowFabChangeMode.FAB,
                         defaultEditorMode = prefs.defaultEditorMode,
+                        leftSwipeAction = prefs.leftSwipeAction,
                         isInitialized = true,
                     )
                 }
@@ -204,7 +206,8 @@ class EditorViewModel(
         val showFabChangeMode: Boolean = true,
         val defaultEditorMode: DefaultEditorMode = defaultOf(),
         val isInitialized: Boolean = false,
-        val moveCheckedItems: Boolean = true,
+        val moveCheckedItems: Boolean = false,
+        val leftSwipeAction: LeftSwipeAction = LeftSwipeAction.CONTEXTUAL,
     )
 }
 

@@ -4,7 +4,7 @@ Quillpad extra is an independent open-source Android fork of [Quillpad](https://
 
 ## Nested checklists
 
-Swipe an item towards the end of the row to indent it. Swipe a subitem towards the start to outdent it. Tap the drag handle for the item menu or drag it vertically to reorder. See [the feature guide](NESTED-CHECKLISTS.md) for behavior and limitations.
+Swipe right to indent up to two levels. Configure the left-swipe action in Settings. Use the options button for colors and Markdown formatting, and drag the handle to move a block. See [the feature guide](NESTED-CHECKLISTS.md) for details.
 
 ## Build locally
 

@@ -57,6 +57,7 @@ class SettingsFragment : BaseFragment(resId = R.layout.fragment_settings) {
         setupSortNavdrawerMethodListener()
         setupGroupNotesWithoutNotebookListener()
         setupMoveCheckedItemsListener()
+        setupLeftSwipeListener()
         setupOpenMediaInListener()
         setupNoteDeletionTimeListener()
         setupBackupStrategyListener()
@@ -103,6 +104,7 @@ class SettingsFragment : BaseFragment(resId = R.layout.fragment_settings) {
                 binding.settingBackupStrategy.subText = getString(backupStrategy.nameResource)
                 binding.settingOpenMedia.subText = getString(openMediaIn.nameResource)
                 binding.settingNoteDeletion.subText = getString(noteDeletionTime.nameResource)
+                binding.settingLeftSwipe.subText = getString(leftSwipeAction.nameResource)
 
                 binding.settingGroupNotesWithoutNotebook.subText = getString(groupNotesWithoutNotebook.nameResource)
                 binding.settingMoveCheckedItems.subText = getString(moveCheckedItems.nameResource)
@@ -200,6 +202,12 @@ class SettingsFragment : BaseFragment(resId = R.layout.fragment_settings) {
             R.string.preferences_group_notes_without_notebook,
             appPreferences.groupNotesWithoutNotebook
         ) { selected ->
+            model.setPreference(selected)
+        }
+    }
+
+    private fun setupLeftSwipeListener() = binding.settingLeftSwipe.setOnClickListener {
+        showPreferenceDialog(R.string.task_left_swipe, appPreferences.leftSwipeAction) { selected ->
             model.setPreference(selected)
         }
     }

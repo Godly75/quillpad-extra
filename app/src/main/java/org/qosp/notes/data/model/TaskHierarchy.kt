@@ -1,71 +1,71 @@
 package org.qosp.notes.data.model
 
-/** Operations on a flat list whose subitems belong to the preceding top-level item. */
+/** Operations on a flat preorder list with up to two nested levels. */
 object TaskHierarchy {
-    fun canIndent(tasks: List<NoteTask>, position: Int): Boolean =
-        position > 0 && position < tasks.size && !tasks[position].isSubtask &&
-            (position == tasks.lastIndex || !tasks[position + 1].isSubtask)
+    private fun subtreeEnd(tasks: List<NoteTask>, start: Int): Int {
+        var end = start + 1
+        while (end < tasks.size && tasks[end].depth > tasks[start].depth) end++
+        return end
+    }
+
+    private fun parentAt(tasks: List<NoteTask>, position: Int, depth: Int): Int {
+        var index = position
+        while (index > 0 && tasks[index].depth > depth) index--
+        return index
+    }
+
+    fun canIndent(tasks: List<NoteTask>, position: Int): Boolean {
+        if (position <= 0 || position >= tasks.size) return false
+        val depth = tasks[position].depth
+        if (depth >= 2 || tasks[position - 1].depth < depth) return false
+        return (position until subtreeEnd(tasks, position)).all { tasks[it].depth < 2 }
+    }
 
     fun setIndented(tasks: List<NoteTask>, position: Int, indented: Boolean): List<NoteTask> {
-        if (position !in tasks.indices || tasks[position].isSubtask == indented) return tasks
-        if (indented && !canIndent(tasks, position)) return tasks
+        if (position !in tasks.indices) return tasks
+        val depth = tasks[position].depth
+        if (indented && !canIndent(tasks, position) || !indented && depth == 0) return tasks
+        val end = subtreeEnd(tasks, position)
         val result = tasks.toMutableList()
-        val task = result.removeAt(position).copy(isSubtask = indented)
+        val block = tasks.subList(position, end).map { it.atDepth(it.depth + if (indented) 1 else -1) }
         if (indented) {
-            result.add(position, task)
+            for (index in position until end) result[index] = block[index - position]
         } else {
-            // Keep the remaining siblings with their original parent.
-            var destination = position
-            while (destination < result.size && result[destination].isSubtask) destination++
-            result.add(destination, task)
+            // Place the promoted block after its former parent's remaining children.
+            val parent = parentAt(tasks, position, depth - 1)
+            val destination = subtreeEnd(tasks, parent) - block.size
+            result.subList(position, end).clear()
+            result.addAll(destination, block)
         }
         return result
     }
 
     fun remove(tasks: List<NoteTask>, position: Int): List<NoteTask> {
         if (position !in tasks.indices) return tasks
+        val end = subtreeEnd(tasks, position)
         val result = tasks.toMutableList()
-        val removed = result.removeAt(position)
-        if (!removed.isSubtask) {
-            var index = position
-            while (index < result.size && result[index].isSubtask) {
-                result[index] = result[index].copy(isSubtask = false)
-                index++
-            }
-        }
+        for (index in position + 1 until end) result[index] = tasks[index].atDepth(tasks[index].depth - 1)
+        result.removeAt(position)
         return result
-    }
-
-    private fun groupStart(tasks: List<NoteTask>, position: Int): Int {
-        var index = position
-        while (index > 0 && tasks[index].isSubtask) index--
-        return index
-    }
-
-    private fun groupEnd(tasks: List<NoteTask>, start: Int): Int {
-        var end = start + 1
-        while (end < tasks.size && tasks[end].isSubtask) end++
-        return end
     }
 
     fun move(tasks: List<NoteTask>, from: Int, to: Int): List<NoteTask> {
         if (from !in tasks.indices || to !in tasks.indices || from == to) return tasks
+        val end = subtreeEnd(tasks, from)
+        if (to in from until end) return tasks
+        val depth = tasks[from].depth
+        val target = parentAt(tasks, to, depth)
+        if (tasks[target].depth < depth - 1) return tasks
+        val block = tasks.subList(from, end).toList()
         val result = tasks.toMutableList()
-        val start = groupStart(tasks, from)
-        val targetStart = groupStart(tasks, to)
-        if (tasks[from].isSubtask) {
-            // Subitems can be reordered among their siblings.
-            if (start != targetStart || !tasks[to].isSubtask) return tasks
-            result.add(to, result.removeAt(from))
-        } else {
-            if (start == targetStart) return tasks
-            val end = groupEnd(tasks, start)
-            val group = result.subList(start, end).toList()
-            val targetEnd = groupEnd(tasks, targetStart)
-            val destination = if (from < to) targetEnd - group.size else targetStart
-            result.subList(start, end).clear()
-            result.addAll(destination, group)
+        result.subList(from, end).clear()
+        val targetIndex = if (target >= end) target - block.size else target
+        val destination = when {
+            tasks[target].depth == depth - 1 -> targetIndex + 1
+            from < target -> subtreeEnd(result, targetIndex)
+            else -> targetIndex
         }
+        result.addAll(destination, block)
         return result
     }
 }

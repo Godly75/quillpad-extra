@@ -1,0 +1,4 @@
+Add a second checklist nesting level and improve block dragging.
+Make right-swipe indentation easier and left-swipe actions configurable.
+Keep checked items in place by default.
+Add per-item colors and Markdown formatting options.
