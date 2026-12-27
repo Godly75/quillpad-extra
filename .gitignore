@@ -28,3 +28,6 @@ buildSrc/build/
 
 # GitHub App credentials
 gha-creds-*.json
+
+# Generated phone test archives
+/outputs/exports/*.zip
