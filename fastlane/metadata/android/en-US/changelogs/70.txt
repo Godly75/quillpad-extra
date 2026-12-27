@@ -1,0 +1,1 @@
+Group completed checklist items in an expandable section. Limit the indentation swipe to a quarter of the row and keep the item on screen.

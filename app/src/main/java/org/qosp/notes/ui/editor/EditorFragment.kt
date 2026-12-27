@@ -93,6 +93,7 @@ import org.qosp.notes.ui.editor.dialog.InsertHyperlinkDialog
 import org.qosp.notes.ui.editor.dialog.InsertImageDialog
 import org.qosp.notes.ui.editor.dialog.InsertTableDialog
 import org.qosp.notes.ui.editor.history.EditHistory
+import org.qosp.notes.ui.tasks.TaskIndentGesture
 import org.qosp.notes.ui.tasks.TaskMarkdown
 import org.qosp.notes.ui.tasks.TaskMarkdownDialog
 import org.qosp.notes.ui.editor.markdown.MarkdownSpan
@@ -295,27 +296,26 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
         activityModel.tempPhotoUri = null
     }
 
-    private val itemTouchHelper = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(UP or DOWN, LEFT or RIGHT) {
+    private val itemTouchHelper = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(UP or DOWN, LEFT) {
         override fun isLongPressDragEnabled() = false
 
         override fun isItemViewSwipeEnabled() = model.inEditMode
 
         override fun getSwipeThreshold(viewHolder: RecyclerView.ViewHolder) = 0.4F
 
+        override fun getDragDirs(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int =
+            if (viewHolder is TaskViewHolder) UP or DOWN else 0
+
         override fun getSwipeDirs(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int =
-            if (data.leftSwipeAction == LeftSwipeAction.NONE) RIGHT else LEFT or RIGHT
+            if (viewHolder is TaskViewHolder && data.leftSwipeAction != LeftSwipeAction.NONE) LEFT else 0
 
         override fun getSwipeEscapeVelocity(defaultValue: Float) = 3 * defaultValue
 
         override fun getSwipeVelocityThreshold(defaultValue: Float) = defaultValue / 3
 
         override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
-            val position = viewHolder.bindingAdapterPosition
+            val position = tasksAdapter.taskIndexAt(viewHolder.bindingAdapterPosition)
             val task = tasksAdapter.tasks.getOrNull(position) ?: return
-            if (direction == RIGHT) {
-                updateTaskHierarchy(TaskHierarchy.setIndented(tasksAdapter.tasks, position, true), position)
-                return
-            }
             val action = when (data.leftSwipeAction) {
                 LeftSwipeAction.CONTEXTUAL -> if (task.depth > 0) LeftSwipeAction.OUTDENT else LeftSwipeAction.MENU
                 else -> data.leftSwipeAction
@@ -333,13 +333,13 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                 }
                 LeftSwipeAction.TOGGLE -> {
                     updateTask(position, isDone = !task.isDone)
-                    if (tasksAdapter.tasks.getOrNull(position)?.id == task.id) tasksAdapter.notifyItemChanged(position)
+                    if (tasksAdapter.tasks.getOrNull(position)?.id == task.id) tasksAdapter.notifyTaskChanged(position)
                 }
                 LeftSwipeAction.MENU, LeftSwipeAction.COLOR -> {
-                    tasksAdapter.notifyItemChanged(position)
+                    tasksAdapter.notifyTaskChanged(position)
                     if (action == LeftSwipeAction.COLOR) showTaskColorPicker(position)
                     else binding.recyclerTasks.post {
-                        (binding.recyclerTasks.findViewHolderForAdapterPosition(position) as? TaskViewHolder)?.showOptions()
+                        (binding.recyclerTasks.findViewHolderForAdapterPosition(tasksAdapter.adapterPositionForTask(position)) as? TaskViewHolder)?.showOptions()
                     }
                 }
                 LeftSwipeAction.MOVE_UP -> {
@@ -348,7 +348,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                         TaskHierarchy.move(tasksAdapter.tasks, position, previous) else tasksAdapter.tasks
                     updateTaskHierarchy(updated, position)
                 }
-                else -> tasksAdapter.notifyItemChanged(position)
+                else -> tasksAdapter.notifyTaskChanged(position)
             }
         }
 
@@ -357,7 +357,10 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             viewHolder: RecyclerView.ViewHolder,
             target: RecyclerView.ViewHolder,
         ): Boolean {
-            val updated = TaskHierarchy.move(tasksAdapter.tasks, viewHolder.bindingAdapterPosition, target.bindingAdapterPosition)
+            val from = tasksAdapter.taskIndexAt(viewHolder.bindingAdapterPosition)
+            val to = tasksAdapter.taskIndexAt(target.bindingAdapterPosition)
+            if (tasksAdapter.tasks.getOrNull(from)?.isDone != tasksAdapter.tasks.getOrNull(to)?.isDone) return false
+            val updated = TaskHierarchy.move(tasksAdapter.tasks, from, to)
             if (updated == tasksAdapter.tasks) return false
             tasksAdapter.submitList(updated)
             return true
@@ -377,7 +380,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                 }
 
                 ACTION_STATE_SWIPE -> {
-                    val task = tasksAdapter.tasks.getOrNull(viewHolder.bindingAdapterPosition)
+                    val task = tasksAdapter.tasks.getOrNull(tasksAdapter.taskIndexAt(viewHolder.bindingAdapterPosition))
                     val label = when {
                         dX > 0 -> R.string.task_indent
                         data.leftSwipeAction == LeftSwipeAction.CONTEXTUAL ->
@@ -409,7 +412,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
         override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
             super.onSelectedChanged(viewHolder, actionState)
 
-            (viewHolder as TaskViewHolder?)?.let { vh ->
+            (viewHolder as? TaskViewHolder)?.let { vh ->
                 vh.taskBackgroundColor = backgroundColor
                 vh.isBeingMoved = true
             }
@@ -417,7 +420,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
 
         override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
             super.clearView(recyclerView, viewHolder)
-            (viewHolder as TaskViewHolder?)?.let {
+            (viewHolder as? TaskViewHolder)?.let {
                 if (it.isBeingMoved) it.isBeingMoved = false
             }
             dragBefore?.let { recordTaskChange(it) }
@@ -477,7 +480,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             val content = bundle.getString(TaskMarkdownDialog.CONTENT)
             if (position >= 0 && content != null) {
                 updateTask(position, content = content)
-                tasksAdapter.notifyItemChanged(position)
+                tasksAdapter.notifyTaskChanged(position)
             }
         }
 
@@ -670,11 +673,11 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
 
     private fun jumpToNextTaskOrAdd(fromPosition: Int) {
         val next = tasksAdapter.tasks.getOrNull(fromPosition + 1)
-        if (next == null || next.content.isNotEmpty()) {
+        if (next == null || next.content.isNotEmpty() || next.isDone) {
             addTask(fromPosition + 1)
             return
         }
-        (binding.recyclerTasks.findViewHolderForAdapterPosition(fromPosition + 1) as TaskViewHolder).requestFocus()
+        (binding.recyclerTasks.findViewHolderForAdapterPosition(tasksAdapter.adapterPositionForTask(fromPosition + 1)) as TaskViewHolder).requestFocus()
     }
 
     private fun setupTasksRecycler() {
@@ -720,7 +723,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                     val text = task.content
                     val formatted = if (marker.isEmpty()) TaskMarkdown.clearFormatting(text) else TaskMarkdown.toggle(text, marker)
                     updateTask(position, content = formatted)
-                    tasksAdapter.notifyItemChanged(position)
+                    tasksAdapter.notifyTaskChanged(position)
                 }
 
                 override fun onTaskMarkdownEditor(position: Int) {
@@ -747,6 +750,19 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             isVisible = true
             layoutManager = LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false)
             adapter = tasksAdapter
+            val indentGesture = TaskIndentGesture(
+                enabled = { model.inEditMode && dragBefore == null },
+                canIndent = { holder ->
+                    val index = tasksAdapter.taskIndexAt(holder.bindingAdapterPosition)
+                    TaskHierarchy.canIndent(tasksAdapter.tasks, index)
+                },
+                onIndent = { holder ->
+                    val index = tasksAdapter.taskIndexAt(holder.bindingAdapterPosition)
+                    updateTaskHierarchy(TaskHierarchy.setIndented(tasksAdapter.tasks, index, true), index)
+                },
+            )
+            addItemDecoration(indentGesture)
+            addOnItemTouchListener(indentGesture)
             itemTouchHelper.attachToRecyclerView(this)
         }
     }
@@ -1077,9 +1093,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                     tasksAdapter.setFontSize(data.editorFontSize.toFloat())
                 }
 
-                tasksAdapter.tasks.clear()
-                tasksAdapter.notifyDataSetChanged()
-                tasksAdapter.submitList(data.note.taskList)
+                tasksAdapter.submitList(data.note.taskList, useDiff = false)
                 editTextContent.withOnlyTextWatcher<MarkwonEditorTextWatcher> {
                     setText(data.note.content)
                 }
@@ -1343,14 +1357,10 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             else -> previous.depth
         }
         tasksAdapter.tasks.add(position, NoteTask(nextTaskId, "", false).atDepth(depth))
-        tasksAdapter.notifyItemInserted(position)
-
-        if (position < tasksAdapter.tasks.size - 1) {
-            tasksAdapter.notifyItemRangeChanged(position, tasksAdapter.tasks.size - position)
-        }
+        tasksAdapter.refreshRows()
 
         binding.recyclerTasks.doOnNextLayout {
-            (binding.recyclerTasks.findViewHolderForAdapterPosition(position) as TaskViewHolder).requestFocus()
+            (binding.recyclerTasks.findViewHolderForAdapterPosition(tasksAdapter.adapterPositionForTask(position)) as TaskViewHolder).requestFocus()
         }
 
         nextTaskId += 1
@@ -1392,7 +1402,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
 
     private fun updateTaskHierarchy(updated: List<NoteTask>, position: Int) {
         if (updated == tasksAdapter.tasks) {
-            if (position in tasksAdapter.tasks.indices) tasksAdapter.notifyItemChanged(position)
+            if (position in tasksAdapter.tasks.indices) tasksAdapter.notifyTaskChanged(position)
             return
         }
         val before = tasksAdapter.tasks.toList()
@@ -1419,6 +1429,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                 tasksAdapter.submitList(sorted)
             }
         }
+        tasksAdapter.refreshRows(notify = oldTask.isDone != newTask.isDone)
         recordTaskChange(before, if (content != null && isDone == null) "task:" + oldTask.id else null)
         model.updateTaskList(tasksAdapter.tasks)
     }
@@ -1534,7 +1545,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
 
         actionAddTask.isVisible = isList && model.inEditMode
         recyclerTasks.doOnPreDraw {
-            for (pos in 0 until tasksAdapter.tasks.size) {
+            for (pos in 0 until tasksAdapter.itemCount) {
                 (recyclerTasks.findViewHolderForAdapterPosition(pos) as? TaskViewHolder)?.isEnabled = model.inEditMode
             }
         }

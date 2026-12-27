@@ -1,0 +1,45 @@
+package org.qosp.notes
+
+import org.junit.Assert.*
+import org.junit.Test
+import org.qosp.notes.data.model.NoteTask
+import org.qosp.notes.ui.tasks.TaskDisplayRow
+import org.qosp.notes.ui.tasks.TaskDisplayRows
+import org.qosp.notes.ui.tasks.TaskIndentPolicy
+
+class TaskDisplayRowsTest {
+    private val tasks = listOf(
+        NoteTask(1, "Done", true),
+        NoteTask(2, "Open", false).atDepth(1),
+        NoteTask(3, "Also done", true),
+        NoteTask(4, "Another", false),
+    )
+
+    @Test fun completedAreCollapsedWithoutChangingStoredOrderOrDepth() {
+        val rows = TaskDisplayRows.build(tasks, groupCompleted = true, expanded = false)
+        assertEquals(listOf(1, 3), rows.filterIsInstance<TaskDisplayRow.Item>().map { it.index })
+        assertEquals(TaskDisplayRow.Completed(2, false), rows.last())
+        assertEquals(1, tasks[1].depth)
+        assertEquals(listOf(1L, 2L, 3L, 4L), tasks.map { it.id })
+    }
+
+    @Test fun expandedRowsRetainCanonicalIndices() {
+        val rows = TaskDisplayRows.build(tasks, groupCompleted = true, expanded = true)
+        assertEquals(TaskDisplayRow.Completed(2, true), rows[2])
+        assertEquals(listOf(1, 3, 0, 2), rows.filterIsInstance<TaskDisplayRow.Item>().map { it.index })
+    }
+
+    @Test fun previewsAndEmptyCompletedGroupsHaveNoHeader() {
+        assertEquals(4, TaskDisplayRows.build(tasks, false, false).size)
+        assertTrue(TaskDisplayRows.build(tasks, false, false).all { it is TaskDisplayRow.Item })
+        assertTrue(TaskDisplayRows.build(tasks.filterNot { it.isDone }, true, false).all { it is TaskDisplayRow.Item })
+    }
+
+    @Test fun indentStopsAndActivatesAtQuarterWidth() {
+        assertEquals(100f, TaskIndentPolicy.offset(250f, 400), 0.01f)
+        assertEquals(0f, TaskIndentPolicy.offset(-10f, 400), 0.01f)
+        assertFalse(TaskIndentPolicy.reached(99f, 400))
+        assertTrue(TaskIndentPolicy.reached(100f, 400))
+        assertFalse(TaskIndentPolicy.reached(100f, 0))
+    }
+}

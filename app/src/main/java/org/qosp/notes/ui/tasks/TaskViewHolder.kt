@@ -110,14 +110,14 @@ class TaskViewHolder(
                         val content = editText.text.toString()
                         root.post {
                             if (boundTaskId == id && !editText.hasFocus()) {
-                                listener.onTaskEditingFinished(bindingAdapterPosition, content)
+                                listener.onTaskEditingFinished(taskPosition(), content)
                             }
                         }
                     }
                 }
 
                 checkBox.setOnClickListener {
-                    listener.onTaskStatusChanged(bindingAdapterPosition, checkBox.isChecked)
+                    listener.onTaskStatusChanged(taskPosition(), checkBox.isChecked)
                     editText.hideKeyboard()
                 }
 
@@ -128,14 +128,14 @@ class TaskViewHolder(
                 editText.doOnTextChanged { text, start, before, count ->
                     setTextViewText(text.toString(), isChecked)
                     if (isContentLoaded) {
-                        listener.onTaskContentChanged(bindingAdapterPosition, binding.editText.text.toString())
+                        listener.onTaskContentChanged(taskPosition(), binding.editText.text.toString())
                     }
                 }
 
                 editText.setOnEditorActionListener { v, actionId, event ->
                     when (actionId) {
                         EditorInfo.IME_ACTION_NEXT -> {
-                            listener.onNext(bindingAdapterPosition)
+                            listener.onNext(taskPosition())
                             true
                         }
                         else -> false
@@ -176,9 +176,12 @@ class TaskViewHolder(
             }
         }
 
+    private fun taskPosition(): Int =
+        (bindingAdapter as? TasksAdapter)?.taskIndexAt(bindingAdapterPosition) ?: RecyclerView.NO_POSITION
+
     fun showOptions() {
         val actions = listener ?: return
-        val position = bindingAdapterPosition
+        val position = taskPosition()
         if (position == RecyclerView.NO_POSITION) return
         PopupMenu(context, binding.taskOptions).apply {
             menu.add(0, 1, 0, R.string.task_indent).isEnabled = actions.canIndent(position)
@@ -198,7 +201,7 @@ class TaskViewHolder(
             formats.add(0, 9, 4, R.string.task_markdown_editor)
             menu.add(0, 8, 4, R.string.task_delete)
             setOnMenuItemClickListener { item ->
-                val current = bindingAdapterPosition
+                val current = taskPosition()
                 if (current == RecyclerView.NO_POSITION) return@setOnMenuItemClickListener false
                 when (item.itemId) {
                     1 -> actions.onIndentChanged(current, true)

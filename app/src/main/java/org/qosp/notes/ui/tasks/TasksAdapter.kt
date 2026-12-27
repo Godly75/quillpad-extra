@@ -1,11 +1,16 @@
 package org.qosp.notes.ui.tasks
 
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import android.widget.TextView
+import androidx.appcompat.widget.AppCompatTextView
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import io.noties.markwon.Markwon
 import io.noties.markwon.editor.MarkwonEditor
+import org.qosp.notes.R
 import org.qosp.notes.data.model.NoteTask
 import org.qosp.notes.databinding.LayoutTaskBinding
 import java.lang.Float.min
@@ -16,10 +21,11 @@ class TasksAdapter(
     var listener: TaskRecyclerListener?,
     private val markwon: Markwon,
     private val markwonEditor: MarkwonEditor? = null,
-) : RecyclerView.Adapter<TaskViewHolder>() {
+) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private var fontSize: Float = -1.0f
-
+    private var completedExpanded = false
+    private var rows: List<TaskDisplayRow> = emptyList()
     var tasks: MutableList<NoteTask> = mutableListOf()
 
     var markdownEnabled = true
@@ -36,62 +42,102 @@ class TasksAdapter(
             if (itemCount > 0) notifyItemRangeChanged(0, itemCount)
         }
 
-    override fun getItemCount(): Int = tasks.size
+    override fun getItemCount() = rows.size
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): TaskViewHolder {
-        val binding: LayoutTaskBinding =
-            LayoutTaskBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+    override fun getItemViewType(position: Int) = if (rows[position] is TaskDisplayRow.Completed) 1 else 0
 
-        // apply font size preference
-        binding.editText.textSize = fontSize
-        // checkboxes are only downscaled, because upscaled looks blurry
-        val checkBoxScaleRatio: Float = if (fontSize > 0) min(fontSize / 16, 1.0F) else 1.0F // 16 because by default edit_text uses MaterialComponents.Body1 = 16sp
-        binding.checkBox.scaleX = checkBoxScaleRatio
-        binding.checkBox.scaleY = checkBoxScaleRatio
+    fun taskIndexAt(position: Int): Int =
+        (rows.getOrNull(position) as? TaskDisplayRow.Item)?.index ?: RecyclerView.NO_POSITION
 
+    fun adapterPositionForTask(index: Int): Int =
+        rows.indexOfFirst { it is TaskDisplayRow.Item && it.index == index }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        if (viewType == 1) {
+            val context = parent.context
+            val density = context.resources.displayMetrics.density
+            val text = AppCompatTextView(context).apply {
+                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (40 * density).toInt())
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                setPadding((16 * density).toInt(), 0, (16 * density).toInt(), 0)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                val value = TypedValue()
+                if (context.theme.resolveAttribute(android.R.attr.selectableItemBackground, value, true)) {
+                    setBackgroundResource(value.resourceId)
+                }
+                isFocusable = true
+            }
+            return CompletedHeaderHolder(text)
+        }
+        val binding = LayoutTaskBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        if (fontSize > 0) binding.editText.textSize = fontSize
+        val ratio = if (fontSize > 0) min(fontSize / 16, 1.0F) else 1.0F
+        binding.checkBox.scaleX = ratio
+        binding.checkBox.scaleY = ratio
         return TaskViewHolder(parent.context, binding, listener, inPreview, markwon, markwonEditor)
     }
 
-    override fun onBindViewHolder(holder: TaskViewHolder, position: Int) {
-        val task: NoteTask = tasks[position]
-        holder.bind(task, markdownEnabled)
-        holder.isEnabled = editingEnabled
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        when (val row = rows[position]) {
+            is TaskDisplayRow.Item -> (holder as TaskViewHolder).apply {
+                bind(row.task, markdownEnabled)
+                isEnabled = editingEnabled
+            }
+            is TaskDisplayRow.Completed -> (holder as CompletedHeaderHolder).apply {
+                val count = itemView.resources.getQuantityString(R.plurals.task_completed_count, row.count, row.count)
+                text.text = (if (row.expanded) "▾  " else "▸  ") + count
+                text.setOnClickListener {
+                    completedExpanded = !completedExpanded
+                    refreshRows()
+                }
+            }
+        }
     }
 
     fun moveItem(fromPos: Int, toPos: Int) {
         Collections.swap(tasks, fromPos, toPos)
-        notifyItemMoved(fromPos, toPos)
+        refreshRows()
     }
 
     fun submitList(list: List<NoteTask>?, useDiff: Boolean = true) {
-        if (list != null) {
-            if (useDiff) {
-                DiffUtil.calculateDiff(DiffCallback(tasks, list), true).let { result ->
-                    tasks = list.toMutableList()
-                    result.dispatchUpdatesTo(this)
-                }
-            } else {
-                tasks = list.toMutableList()
-                notifyDataSetChanged()
-            }
-        }
+        if (list == null) return
+        tasks = list.toMutableList()
+        refreshRows(notify = true, useDiff = useDiff)
+    }
+
+    fun refreshRows(notify: Boolean = true, useDiff: Boolean = true) {
+        val old = rows
+        rows = TaskDisplayRows.build(tasks, groupCompleted = !inPreview, expanded = completedExpanded)
+        if (!notify) return
+        if (useDiff) DiffUtil.calculateDiff(RowDiff(old, rows)).dispatchUpdatesTo(this)
+        else notifyDataSetChanged()
+    }
+
+    fun notifyTaskChanged(index: Int) {
+        refreshRows()
+        val position = adapterPositionForTask(index)
+        if (position != RecyclerView.NO_POSITION) notifyItemChanged(position)
     }
 
     fun setFontSize(fs: Float) {
         fontSize = fs
     }
 
-    private class DiffCallback(val oldList: List<NoteTask>, val newList: List<NoteTask>) : DiffUtil.Callback() {
-        override fun getOldListSize(): Int = oldList.size
+    private class CompletedHeaderHolder(val text: TextView) : RecyclerView.ViewHolder(text)
 
-        override fun getNewListSize(): Int = newList.size
-
+    private class RowDiff(val old: List<TaskDisplayRow>, val new: List<TaskDisplayRow>) : DiffUtil.Callback() {
+        override fun getOldListSize() = old.size
+        override fun getNewListSize() = new.size
         override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
-            return oldList[oldItemPosition].id == newList[newItemPosition].id
+            val a = old[oldItemPosition]
+            val b = new[newItemPosition]
+            return if (a is TaskDisplayRow.Item && b is TaskDisplayRow.Item) a.task.id == b.task.id
+            else a is TaskDisplayRow.Completed && b is TaskDisplayRow.Completed
         }
-
         override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
-            return oldList[oldItemPosition] == newList[newItemPosition]
+            val a = old[oldItemPosition]
+            val b = new[newItemPosition]
+            return if (a is TaskDisplayRow.Item && b is TaskDisplayRow.Item) a.task == b.task else a == b
         }
     }
 }
