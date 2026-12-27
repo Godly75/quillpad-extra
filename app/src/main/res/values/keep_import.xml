@@ -2,8 +2,17 @@
 <resources>
     <string name="keep_import_title">Import Keep</string>
     <string name="keep_import_summary">Import notes from a Takeout ZIP</string>
-    <string name="keep_import_confirm">Import notes, checklists, labels and available attachments from this ZIP? Trashed notes are skipped. Unchanged notes already imported from the same archive are skipped.</string>
+    <string name="keep_import_confirm">Import notes, checklists, labels and available attachments from this ZIP? Trashed notes and unchanged previous imports are skipped. Some exports omit checklist indentation, which must then be set manually.</string>
     <string name="keep_import_progress">Importing Keep notes…</string>
     <string name="keep_import_result">Imported: %1$d\nSkipped: %2$d\nFailed notes: %3$d\nMissing attachments: %4$d</string>
     <string name="keep_import_failed">Could not read the Keep archive. Choose a valid Takeout ZIP and try again.</string>
+    <string name="keep_remove_title">Remove imported Keep notes</string>
+    <string name="keep_remove_summary">Review unchanged imports using the original ZIP</string>
+    <string name="keep_remove_scanning">Checking the archive against imported notes…</string>
+    <string name="keep_remove_none">No unchanged imported notes matched this archive. Edited notes are left alone.</string>
+    <string name="keep_remove_confirm">Move %1$d unchanged imported notes to trash? %2$d recorded imports could not be matched and will be left alone. Deletions may sync to connected storage.</string>
+    <string name="keep_remove_action">Move to trash</string>
+    <string name="keep_remove_progress">Moving imported notes to trash…</string>
+    <string name="keep_remove_result">Moved to trash: %1$d\nLeft unchanged: %2$d</string>
+    <string name="keep_remove_failed">Cleanup could not finish. Check the trash before trying again.</string>
 </resources>

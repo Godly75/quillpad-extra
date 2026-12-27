@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.qosp.notes.App
 import org.qosp.notes.data.model.Attachment
+import org.qosp.notes.data.model.Note
 import org.qosp.notes.data.model.Tag
 import org.qosp.notes.data.repo.NoteRepository
 import org.qosp.notes.data.repo.TagRepository
@@ -22,6 +23,10 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 
 data class KeepImportResult(val imported: Int, val skipped: Int, val failed: Int, val missingAttachments: Int)
+
+data class KeepRemovalCandidate(val note: Note, val fingerprint: String)
+data class KeepRemovalPreview(val candidates: List<KeepRemovalCandidate>, val skipped: Int)
+data class KeepRemovalResult(val moved: Int, val skipped: Int)
 
 /** Imports a user-selected Takeout archive into private app storage. */
 class KeepImporter(
@@ -116,7 +121,7 @@ class KeepImporter(
                         }
                         val id = notes.insertNote(parsed.note.copy(attachments = attachments))
                         inserted = true
-                        importedKeys.edit().putBoolean(key, true).commit()
+                        importedKeys.edit().putBoolean(key, true).putLong("id_" + key, id).commit()
                         imported++
                         for (label in parsed.labels) {
                             val tagId = tagCache[label] ?: (tags.getByName(label).first()?.id
@@ -139,6 +144,70 @@ class KeepImporter(
         } finally {
             archive.delete()
         }
+    }
+
+    /** Finds unchanged notes from a previous import of this archive. */
+    suspend fun previewRemoval(uri: Uri): KeepRemovalPreview = withContext(Dispatchers.IO) {
+        val archive = File.createTempFile("keep_review_", ".zip", context.cacheDir)
+        try {
+            val input = context.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open archive")
+            input.use { source -> archive.outputStream().use { source.copyLimitedTo(it, MAX_ARCHIVE) } }
+            val prefs = context.getSharedPreferences("keep_import", Context.MODE_PRIVATE)
+            val existing = notes.getAll().first().filterNot { it.isDeleted }.groupBy { it.creationDate }
+            val candidates = mutableListOf<KeepRemovalCandidate>()
+            val used = mutableSetOf<Long>()
+            var skipped = 0
+            ZipFile(archive).use { zip ->
+                val entries = zip.entries().asSequence().take(MAX_ENTRIES + 1).toList()
+                require(entries.size <= MAX_ENTRIES) { "Too many archive entries" }
+                val json = entries.filter { !it.isDirectory && isKeepPath(it.name) && it.name.endsWith(".json", true) }
+                require(json.size <= MAX_NOTES) { "Too many notes" }
+                var total = 0L
+                for (entry in json) {
+                    currentCoroutineContext().ensureActive()
+                    val bytes = zip.getInputStream(entry).use { it.readLimited(MAX_JSON) }
+                    total += bytes.size
+                    require(total <= 128L * 1024 * 1024) { "Too much note data" }
+                    val key = fingerprint(entry.name, bytes)
+                    if (!prefs.getBoolean(key, false)) continue
+                    val parsed = KeepNoteParser.parse(bytes.toString(Charsets.UTF_8))
+                    if (parsed == null || parsed.trashed) {
+                        skipped++
+                        continue
+                    }
+                    val recordedId = prefs.getLong("id_" + key, -1L)
+                    val matches = existing[parsed.note.creationDate].orEmpty().filter {
+                        (recordedId < 0 || it.id == recordedId) && it.id !in used && KeepImportMatcher.matches(parsed, it)
+                    }
+                    val match = matches.singleOrNull()
+                    if (match == null) {
+                        skipped++
+                    } else {
+                        used.add(match.id)
+                        candidates.add(KeepRemovalCandidate(match, key))
+                    }
+                }
+            }
+            KeepRemovalPreview(candidates, skipped)
+        } finally {
+            archive.delete()
+        }
+    }
+
+    /** Rechecks each snapshot before moving it to trash. */
+    suspend fun removeImported(preview: KeepRemovalPreview): KeepRemovalResult = withContext(Dispatchers.IO) {
+        val current = notes.getAll().first().associateBy { it.id }
+        val unchanged = preview.candidates.filter { current[it.note.id] == it.note && !it.note.isDeleted }
+        if (unchanged.isNotEmpty()) {
+            notes.moveNotesToBin(*unchanged.map { it.note }.toTypedArray())
+            val prefs = context.getSharedPreferences("keep_import", Context.MODE_PRIVATE).edit()
+            for (candidate in unchanged) {
+                prefs.remove(candidate.fingerprint)
+                prefs.remove("id_" + candidate.fingerprint)
+            }
+            prefs.commit()
+        }
+        KeepRemovalResult(unchanged.size, preview.skipped + preview.candidates.size - unchanged.size)
     }
 
     private fun findAttachment(notePath: String, ref: String, entries: Map<String, List<ZipEntry>>): ZipEntry? {

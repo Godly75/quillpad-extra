@@ -1,0 +1,1 @@
+Make checklist rows more compact. Add a previewed cleanup of unchanged notes imported from a selected archive. Explain that exports may omit indentation.

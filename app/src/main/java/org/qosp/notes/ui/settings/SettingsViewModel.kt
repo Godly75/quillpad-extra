@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import org.qosp.notes.components.keep.KeepImporter
+import org.qosp.notes.components.keep.KeepRemovalPreview
 import org.qosp.notes.data.repo.TagRepository
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,12 @@ class SettingsViewModel(
 
     suspend fun importKeep(context: Context, uri: Uri) =
         KeepImporter(context.applicationContext, noteRepository, tagRepository).importArchive(uri)
+
+    suspend fun previewKeepRemoval(context: Context, uri: Uri) =
+        KeepImporter(context.applicationContext, noteRepository, tagRepository).previewRemoval(uri)
+
+    suspend fun removeKeepImported(context: Context, preview: KeepRemovalPreview) =
+        KeepImporter(context.applicationContext, noteRepository, tagRepository).removeImported(preview)
 
     val appPreferences = preferenceRepository.getAll()
     val loggedInUsername = NextcloudConfig.fromPreferences(preferenceRepository).map { it?.username }

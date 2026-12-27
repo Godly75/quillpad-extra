@@ -2,6 +2,9 @@ package org.qosp.notes.ui.settings
 
 import android.app.AlertDialog
 import android.os.Bundle
+import android.net.Uri
+import org.qosp.notes.components.keep.KeepRemovalPreview
+import org.qosp.notes.ui.widget.WidgetUpdateHelper
 import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.CancellationException
 import android.view.View
@@ -83,6 +86,72 @@ class SettingsFragment : BaseFragment(resId = R.layout.fragment_settings) {
         }
     }
 
+    private val removeKeepLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && isAdded) previewKeepRemoval(uri)
+    }
+
+    private fun previewKeepRemoval(uri: Uri) {
+        val context = requireContext().applicationContext
+        importDialog = AlertDialog.Builder(requireContext())
+            .setMessage(R.string.keep_remove_scanning).setCancelable(false).show()
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val preview = model.previewKeepRemoval(context, uri)
+                importDialog?.dismiss()
+                importDialog = null
+                if (!isAdded || view == null) return@launch
+                if (preview.candidates.isEmpty()) {
+                    AlertDialog.Builder(requireContext()).setMessage(R.string.keep_remove_none)
+                        .setPositiveButton(android.R.string.ok, null).show()
+                } else {
+                    AlertDialog.Builder(requireContext())
+                        .setTitle(R.string.keep_remove_title)
+                        .setMessage(getString(R.string.keep_remove_confirm, preview.candidates.size, preview.skipped))
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(R.string.keep_remove_action) { _, _ -> removeKeepImported(preview) }
+                        .show()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                importDialog?.dismiss()
+                importDialog = null
+                if (isAdded && view != null) {
+                    AlertDialog.Builder(requireContext()).setMessage(R.string.keep_import_failed)
+                        .setPositiveButton(android.R.string.ok, null).show()
+                }
+            }
+        }
+    }
+
+    private fun removeKeepImported(preview: KeepRemovalPreview) {
+        val context = requireContext().applicationContext
+        importDialog = AlertDialog.Builder(requireContext())
+            .setMessage(R.string.keep_remove_progress).setCancelable(false).show()
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val result = model.removeKeepImported(context, preview)
+                WidgetUpdateHelper.updateAllWidgets(context)
+                importDialog?.dismiss()
+                importDialog = null
+                if (isAdded && view != null) {
+                    AlertDialog.Builder(requireContext())
+                        .setMessage(getString(R.string.keep_remove_result, result.moved, result.skipped))
+                        .setPositiveButton(android.R.string.ok, null).show()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                importDialog?.dismiss()
+                importDialog = null
+                if (isAdded && view != null) {
+                    AlertDialog.Builder(requireContext()).setMessage(R.string.keep_remove_failed)
+                        .setPositiveButton(android.R.string.ok, null).show()
+                }
+            }
+        }
+    }
+
     override fun onDestroyView() {
         importDialog?.dismiss()
         importDialog = null
@@ -124,6 +193,9 @@ class SettingsFragment : BaseFragment(resId = R.layout.fragment_settings) {
         )
 
         binding.settingRestoreNotes.setOnClickListener { loadBackupLauncher.launch(null) }
+        binding.settingRemoveKeep.setOnClickListener {
+            removeKeepLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+        }
         binding.settingImportKeep.setOnClickListener {
             keepArchiveLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
         }
