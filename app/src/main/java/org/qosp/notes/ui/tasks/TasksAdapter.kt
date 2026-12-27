@@ -5,6 +5,7 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import io.noties.markwon.Markwon
+import io.noties.markwon.editor.MarkwonEditor
 import org.qosp.notes.data.model.NoteTask
 import org.qosp.notes.databinding.LayoutTaskBinding
 import java.lang.Float.min
@@ -14,11 +15,26 @@ class TasksAdapter(
     private val inPreview: Boolean,
     var listener: TaskRecyclerListener?,
     private val markwon: Markwon,
+    private val markwonEditor: MarkwonEditor? = null,
 ) : RecyclerView.Adapter<TaskViewHolder>() {
 
     private var fontSize: Float = -1.0f
 
     var tasks: MutableList<NoteTask> = mutableListOf()
+
+    var markdownEnabled = true
+        set(value) {
+            if (field == value) return
+            field = value
+            if (itemCount > 0) notifyItemRangeChanged(0, itemCount)
+        }
+
+    var editingEnabled = !inPreview
+        set(value) {
+            if (field == value) return
+            field = value
+            if (itemCount > 0) notifyItemRangeChanged(0, itemCount)
+        }
 
     override fun getItemCount(): Int = tasks.size
 
@@ -33,12 +49,13 @@ class TasksAdapter(
         binding.checkBox.scaleX = checkBoxScaleRatio
         binding.checkBox.scaleY = checkBoxScaleRatio
 
-        return TaskViewHolder(parent.context, binding, listener, inPreview, markwon)
+        return TaskViewHolder(parent.context, binding, listener, inPreview, markwon, markwonEditor)
     }
 
     override fun onBindViewHolder(holder: TaskViewHolder, position: Int) {
         val task: NoteTask = tasks[position]
-        holder.bind(task)
+        holder.bind(task, markdownEnabled)
+        holder.isEnabled = editingEnabled
     }
 
     fun moveItem(fromPos: Int, toPos: Int) {

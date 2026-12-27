@@ -91,6 +91,8 @@ import org.qosp.notes.ui.common.showMoveToNotebookDialog
 import org.qosp.notes.ui.editor.dialog.InsertHyperlinkDialog
 import org.qosp.notes.ui.editor.dialog.InsertImageDialog
 import org.qosp.notes.ui.editor.dialog.InsertTableDialog
+import org.qosp.notes.ui.editor.history.EditHistory
+import org.qosp.notes.ui.tasks.TaskMarkdown
 import org.qosp.notes.ui.editor.markdown.MarkdownSpan
 import org.qosp.notes.ui.editor.markdown.applyTo
 import org.qosp.notes.ui.editor.markdown.insertMarkdown
@@ -153,6 +155,11 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
 
     private lateinit var attachmentsAdapter: AttachmentsAdapter
     private lateinit var tasksAdapter: TasksAdapter
+    private val taskHistory = EditHistory<List<NoteTask>>()
+    private val titleHistory = EditHistory<String>()
+    private var dragBefore: List<NoteTask>? = null
+    private var lastTitle = ""
+    private var applyingTitleHistory = false
 
     val markwon: Markwon by inject()
 
@@ -411,6 +418,8 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             (viewHolder as TaskViewHolder?)?.let {
                 if (it.isBeingMoved) it.isBeingMoved = false
             }
+            dragBefore?.let { recordTaskChange(it) }
+            dragBefore = null
             model.updateTaskList(tasksAdapter.tasks)
         }
     })
@@ -495,6 +504,8 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         data.note?.let { note ->
             when (item.itemId) {
+                R.id.action_undo -> undoOrRedo(false)
+                R.id.action_redo -> undoOrRedo(true)
                 R.id.action_version_history -> showVersionHistory(note)
                 R.id.action_draw -> showDrawingOptions(note)
                 R.id.action_extract_text -> showPhotoTextOptions(note)
@@ -586,11 +597,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                 }
 
                 R.id.action_enable_disable_markdown -> {
-                    if (note.isMarkdownEnabled) {
-                        activityModel.disableMarkdown(note)
-                    } else {
-                        activityModel.enableMarkdown(note)
-                    }
+                    model.setMarkdownEnabled(!note.isMarkdownEnabled)
                 }
 
                 R.id.action_screen_always_on -> {
@@ -631,6 +638,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
         attachmentsAdapter.listener = null
         tasksAdapter.listener = null
         setupScreenAlwaysOn(false)
+        mainMenu = null
         super.onDestroyView()
     }
 
@@ -648,6 +656,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             false,
             object : TaskRecyclerListener {
                 override fun onDrag(viewHolder: TaskViewHolder) {
+                    dragBefore = tasksAdapter.tasks.toList()
                     itemTouchHelper.startDrag(viewHolder)
                 }
 
@@ -677,8 +686,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                     val task = tasksAdapter.tasks.getOrNull(position) ?: return
                     if (task.content.isBlank()) return
                     val text = task.content
-                    val formatted = if (text.length >= marker.length * 2 && text.startsWith(marker) && text.endsWith(marker))
-                        text.removeSurrounding(marker) else marker + text + marker
+                    val formatted = TaskMarkdown.toggle(text, marker)
                     updateTask(position, content = formatted)
                     tasksAdapter.notifyItemChanged(position)
                 }
@@ -688,6 +696,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                 }
             },
             markwon = markwon,
+            markwonEditor = markwonEditor,
         )
 
         binding.recyclerTasks.apply {
@@ -779,13 +788,14 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                 }
             }
 
+            setOnFocusChangeListener { _, _ -> updateUndoRedoMenu() }
             doOnTextChanged { text, _, _, _ ->
-                // Only listen for meaningful changes
-                if (data.note == null) {
-                    return@doOnTextChanged
-                }
-
-                model.setNoteTitle(text.toString().trim())
+                if (data.note == null) return@doOnTextChanged
+                val value = text.toString()
+                if (!applyingTitleHistory) titleHistory.record(lastTitle, value, "title")
+                lastTitle = value
+                updateUndoRedoMenu()
+                model.setNoteTitle(value.trim())
             }
         }
 
@@ -802,6 +812,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             }
             setOnFocusChangeListener { _, hasFocus ->
                 contentHasFocus = hasFocus
+                updateUndoRedoMenu()
                 setMarkdownToolbarVisibility()
             }
 
@@ -848,12 +859,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                 }
             })
 
-            setOnCanUndoRedoListener { canUndo, canRedo ->
-                binding.bottomToolbar.menu?.run {
-                    findItem(R.id.action_undo).isEnabled = canUndo
-                    findItem(R.id.action_redo).isEnabled = canRedo
-                }
-            }
+            setOnCanUndoRedoListener { _, _ -> updateUndoRedoMenu() }
         }
 
         // Used to clear focus and hide the keyboard when touching outside of the edit texts
@@ -905,7 +911,11 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             isVisible = !note.isDeleted
         }
 
+        updateUndoRedoMenu()
+
         findItem(R.id.action_enable_disable_markdown)?.apply {
+            isCheckable = true
+            isChecked = note.isMarkdownEnabled
             title =
                 if (note.isMarkdownEnabled) getString(R.string.action_disable_markdown) else getString(R.string.action_enable_markdown)
             isVisible = !note.isDeleted
@@ -951,6 +961,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             val screenAlwaysOn = data.note.screenAlwaysOn
 
             isList = data.note.isList
+            tasksAdapter.markdownEnabled = isMarkdownEnabled
             isNoteDeleted = data.note.isDeleted
 
             if (isMarkdownEnabled) {
@@ -983,6 +994,9 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                     }
                 }
 
+                lastTitle = data.note.title
+                titleHistory.clear()
+                taskHistory.clear()
                 editTextTitle.withoutTextWatchers {
                     setText(data.note.title)
                 }
@@ -1007,6 +1021,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
 
             // We only want to update the task list when the user converts the note from text to list
             if (isConverted) {
+                taskHistory.clear()
 
                 if (data.editorFontSize != -1) {
                     tasksAdapter.setFontSize(data.editorFontSize.toFloat())
@@ -1269,6 +1284,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
     }
 
     private fun addTask(position: Int = 0) {
+        val before = tasksAdapter.tasks.toList()
         val previous = tasksAdapter.tasks.getOrNull(position - 1)
         val next = tasksAdapter.tasks.getOrNull(position)
         val depth = when {
@@ -1288,14 +1304,17 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
         }
 
         nextTaskId += 1
+        recordTaskChange(before)
         model.updateTaskList(tasksAdapter.tasks)
     }
 
     private fun setTaskColor(position: Int, color: NoteColor) {
         val task = tasksAdapter.tasks.getOrNull(position) ?: return
-        val updated = tasksAdapter.tasks.toMutableList()
+        val before = tasksAdapter.tasks.toList()
+        val updated = before.toMutableList()
         updated[position] = task.copy(color = color)
         tasksAdapter.submitList(updated)
+        recordTaskChange(before)
         model.updateTaskList(updated)
     }
 
@@ -1312,14 +1331,17 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             if (position in tasksAdapter.tasks.indices) tasksAdapter.notifyItemChanged(position)
             return
         }
+        val before = tasksAdapter.tasks.toList()
         binding.scrollView.findFocus()?.clearFocus()
         tasksAdapter.submitList(updated)
+        recordTaskChange(before)
         model.updateTaskList(updated)
     }
 
     private fun updateTask(position: Int, content: String? = null, isDone: Boolean? = null) {
         val tasks = tasksAdapter.tasks
         val oldTask = tasks.getOrNull(position) ?: return
+        val before = tasks.toList()
         val newTask = tasks[position].copy(
             content = content ?: oldTask.content,
             isDone = isDone ?: oldTask.isDone
@@ -1351,7 +1373,49 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             }
         }
 
+        recordTaskChange(before, if (content != null && isDone == null) "task:" + oldTask.id else null)
         model.updateTaskList(tasksAdapter.tasks)
+    }
+
+    private fun recordTaskChange(before: List<NoteTask>, group: String? = null) {
+        taskHistory.record(before, tasksAdapter.tasks.toList(), group)
+        updateUndoRedoMenu()
+    }
+
+    private fun updateUndoRedoMenu() {
+        val menu = mainMenu ?: return
+        val editing = model.inEditMode && !isNoteDeleted
+        val titleFocused = binding.editTextTitle.hasFocus()
+        val canUndo = when {
+            titleFocused -> titleHistory.canUndo
+            isList -> taskHistory.canUndo
+            else -> binding.editTextContent.canUndo()
+        }
+        val canRedo = when {
+            titleFocused -> titleHistory.canRedo
+            isList -> taskHistory.canRedo
+            else -> binding.editTextContent.canRedo()
+        }
+        menu.findItem(R.id.action_undo)?.apply { isVisible = editing; isEnabled = canUndo }
+        menu.findItem(R.id.action_redo)?.apply { isVisible = editing; isEnabled = canRedo }
+    }
+
+    private fun undoOrRedo(redo: Boolean) {
+        if (binding.editTextTitle.hasFocus()) {
+            val value = (if (redo) titleHistory.redo() else titleHistory.undo()) ?: return
+            applyingTitleHistory = true
+            binding.editTextTitle.setText(value)
+            binding.editTextTitle.setSelection(value.length)
+            applyingTitleHistory = false
+        } else if (isList) {
+            val value = (if (redo) taskHistory.redo() else taskHistory.undo()) ?: return
+            binding.scrollView.findFocus()?.clearFocus()
+            tasksAdapter.submitList(value)
+            model.updateTaskList(value)
+        } else {
+            if (redo) binding.editTextContent.redo() else binding.editTextContent.undo()
+        }
+        updateUndoRedoMenu()
     }
 
     private fun showColorChangeDialog() {
@@ -1416,6 +1480,8 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
         val noteHasEmptyContent = hasNoteEmptyContent(note)
 
         model.inEditMode = (inEditMode || noteHasEmptyContent) && !isNoteDeleted
+        tasksAdapter.editingEnabled = model.inEditMode
+        updateUndoRedoMenu()
 
         textViewTitlePreview.isVisible = !model.inEditMode
         editTextTitle.isVisible = model.inEditMode
@@ -1449,21 +1515,25 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
 
     private fun uncheckAllTasks() {
         binding.scrollView.findFocus()?.clearFocus()
-        val updatedTasks = tasksAdapter.tasks.map { task ->
+        val before = tasksAdapter.tasks.toList()
+        val updatedTasks = before.map { task ->
             task.copy(isDone = false)
         }
         tasksAdapter.submitList(updatedTasks)
+        recordTaskChange(before)
 
         model.updateTaskList(updatedTasks)
     }
 
     private fun removeAllCheckedTasks() {
         binding.scrollView.findFocus()?.clearFocus()
-        var updatedTasks: List<NoteTask> = tasksAdapter.tasks.toList()
+        val before = tasksAdapter.tasks.toList()
+        var updatedTasks: List<NoteTask> = before
         for (position in updatedTasks.indices.reversed()) {
             if (updatedTasks[position].isDone) updatedTasks = TaskHierarchy.remove(updatedTasks, position)
         }
         tasksAdapter.submitList(updatedTasks)
+        recordTaskChange(before)
 
         model.updateTaskList(updatedTasks)
     }

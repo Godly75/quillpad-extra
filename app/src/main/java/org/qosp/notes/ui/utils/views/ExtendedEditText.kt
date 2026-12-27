@@ -184,7 +184,7 @@ class ExtendedEditText : AppCompatEditText {
         private var textSetAtLeastOnce = false
 
         override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) {
-            textBefore = s.subSequence(start, start + count)
+            textBefore = s.subSequence(start, start + count).toString()
 
             if (history.isEmpty()) {
                 textSetAtLeastOnce = true
@@ -192,7 +192,7 @@ class ExtendedEditText : AppCompatEditText {
         }
 
         override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {
-            val textAfter = s.subSequence(start, start + count)
+            val textAfter = s.subSequence(start, start + count).toString()
             val change = TextChange(start, textBefore ?: return, textAfter)
 
             if (canRedo()) {

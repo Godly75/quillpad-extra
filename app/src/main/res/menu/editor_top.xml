@@ -3,6 +3,21 @@
         xmlns:android="http://schemas.android.com/apk/res/android"
         xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <item
+        android:id="@+id/action_undo"
+        android:icon="@drawable/ic_undo"
+        android:title="@string/editor_undo"
+        android:visible="false"
+        android:enabled="false"
+        app:showAsAction="always"/>
+    <item
+        android:id="@+id/action_redo"
+        android:icon="@drawable/ic_redo"
+        android:title="@string/editor_redo"
+        android:visible="false"
+        android:enabled="false"
+        app:showAsAction="always"/>
+
     <!-- Change editor between view and edit mode -->
     <item
         android:id="@+id/action_change_mode"

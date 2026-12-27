@@ -6,6 +6,7 @@ Checklist notes support two levels of nested items.
 
 - Swipe right about 40 percent of the row width to indent an item by one level.
 - Use the item options button to indent, outdent, change color, format Markdown or delete.
+- Markdown formatting follows the note's Markdown setting. Tap an item to edit it. The top toolbar provides undo and redo for checklist changes.
 - Drag the separate handle vertically to move an item or its entire subtree.
 - Swipe left to run the action selected in Settings > Left swipe action. The default outdents nested items and opens options for top-level items.
 - Available left-swipe actions include showing options, toggling completion, outdenting, choosing a color, moving a block up, deleting and disabling the gesture.

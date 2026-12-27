@@ -1,0 +1,3 @@
+Render Markdown in checklist items and respect the note Markdown setting.
+Move undo and redo controls to the top toolbar.
+Add undo and redo for checklist changes and note titles.

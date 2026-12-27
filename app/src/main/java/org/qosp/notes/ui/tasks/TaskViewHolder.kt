@@ -5,6 +5,7 @@ import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Paint
 import android.text.InputType
 import android.view.MotionEvent
 import android.view.ViewConfiguration
@@ -19,6 +20,8 @@ import androidx.core.widget.TextViewCompat
 import androidx.core.widget.doOnTextChanged
 import androidx.recyclerview.widget.RecyclerView
 import io.noties.markwon.Markwon
+import io.noties.markwon.editor.MarkwonEditor
+import io.noties.markwon.editor.MarkwonEditorTextWatcher
 import org.qosp.notes.R
 import org.qosp.notes.data.model.NoteTask
 import org.qosp.notes.databinding.LayoutTaskBinding
@@ -29,7 +32,7 @@ import org.qosp.notes.ui.utils.getDrawableCompat
 import org.qosp.notes.ui.utils.hideKeyboard
 import org.qosp.notes.ui.utils.requestFocusAndKeyboard
 import org.qosp.notes.ui.utils.resolveAttribute
-import kotlin.math.abs
+import java.util.concurrent.Executors
 
 class TaskViewHolder(
     private val context: Context,
@@ -37,11 +40,14 @@ class TaskViewHolder(
     private val listener: TaskRecyclerListener?,
     private val inPreview: Boolean,
     private val markwon: Markwon,
+    private val markwonEditor: MarkwonEditor? = null,
 ) : RecyclerView.ViewHolder(binding.root) {
 
     private var isContentLoaded: Boolean = false
     private var isChecked: Boolean = false
     private var taskDepth: Int = 0
+    private var markdownEnabled = false
+    private var markdownWatcher: MarkwonEditorTextWatcher? = null
     private var taskColor = org.qosp.notes.data.model.NoteColor.Default
     private val defaultTextColors = binding.textView.textColors
     private val defaultEditColors = binding.editText.textColors
@@ -89,6 +95,12 @@ class TaskViewHolder(
                 }
                 taskOptions.contentDescription = context.getString(R.string.task_options)
                 taskOptions.setOnClickListener { showOptions() }
+
+                textView.setTextIsSelectable(false)
+                textView.setOnClickListener {
+                    if (isEnabled && !isChecked) beginEditing()
+                }
+                editText.setOnFocusChangeListener { _, _ -> updateVisibility() }
 
                 checkBox.setOnClickListener {
                     listener.onTaskStatusChanged(bindingAdapterPosition, checkBox.isChecked)
@@ -144,9 +156,8 @@ class TaskViewHolder(
             with(binding) {
                 dragHandle.isVisible = enabled
                 taskOptions.isVisible = enabled
-                editText.isVisible = enabled && !isChecked
-                textView.isVisible = !enabled || isChecked
-                textView.isEnabled = !isChecked
+                if (!enabled) editText.clearFocus()
+                updateVisibility()
             }
         }
 
@@ -164,6 +175,7 @@ class TaskViewHolder(
             colors.setGroupCheckable(1, true, true)
             colors.findItem(100 + taskColor.ordinal)?.isChecked = true
             val formats = menu.addSubMenu(0, 4, 3, R.string.task_format)
+            formats.item.isEnabled = markdownEnabled
             formats.add(0, 5, 0, R.string.action_insert_bold_text)
             formats.add(0, 6, 1, R.string.action_insert_italics)
             formats.add(0, 7, 2, R.string.action_insert_strikethrough)
@@ -175,7 +187,7 @@ class TaskViewHolder(
                     1 -> actions.onIndentChanged(current, true)
                     2 -> actions.onIndentChanged(current, false)
                     5 -> actions.onTaskFormatChanged(current, "**")
-                    6 -> actions.onTaskFormatChanged(current, "*")
+                    6 -> actions.onTaskFormatChanged(current, "_")
                     7 -> actions.onTaskFormatChanged(current, "~~")
                     8 -> actions.onDelete(current)
                     in 100 until 100 + org.qosp.notes.data.model.NoteColor.entries.size ->
@@ -192,13 +204,10 @@ class TaskViewHolder(
         isContentLoaded = false
         this@TaskViewHolder.isChecked = isChecked
 
-        textView.isVisible = inPreview || isChecked || !isEnabled
-        setTextViewText(text.toString(), isChecked)
-        textView.isEnabled = !isChecked
+        setTextViewText(text.orEmpty(), isChecked)
         textView.ellipsize()
-
-        editText.isVisible = !inPreview && !isChecked && isEnabled
-        editText.setText(text)
+        if (editText.text.toString() != text.orEmpty()) editText.setText(text.orEmpty())
+        updateVisibility()
 
         checkBox.isChecked = isChecked
         checkBoxPreview.setImageDrawable(
@@ -210,20 +219,54 @@ class TaskViewHolder(
         isContentLoaded = true
     }
 
+    private fun updateVisibility() = with(binding) {
+        val editing = !inPreview && isEnabled && !isChecked && editText.hasFocus()
+        editText.isVisible = editing
+        textView.isVisible = !editing
+        textView.isEnabled = true
+        textView.isClickable = !inPreview && isEnabled && !isChecked
+    }
+
+    private fun beginEditing() = with(binding) {
+        editText.isVisible = true
+        textView.isVisible = false
+        editText.requestFocusAndKeyboard()
+    }
+
     private fun setTextViewText(text: String, isChecked: Boolean) {
-        binding.textView.text.toSpannable().clearSpans()
-        if (isChecked && text.isNotBlank()) {
-            markwon.setMarkdown(binding.textView, "~~" + text.trim() + "~~")
+        binding.textView.apply {
+            if (markdownEnabled) markwon.setMarkdown(this, text) else this.text = text
+            paintFlags = if (isChecked) paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+                else paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
+        }
+    }
+
+    private fun setMarkdownEnabled(enabled: Boolean) = with(binding.editText) {
+        if (markdownEnabled == enabled) return@with
+        markdownEnabled = enabled
+        if (enabled && markwonEditor != null) {
+            val watcher = markdownWatcher ?: MarkwonEditorTextWatcher.withPreRender(
+                markwonEditor, markdownExecutor, this
+            ).also { markdownWatcher = it }
+            addTextChangedListener(watcher)
+            withOnlyTextWatcher<MarkwonEditorTextWatcher> { setText(text.toString()) }
         } else {
-            markwon.setMarkdown(binding.textView, text)
+            markdownWatcher?.let { removeTextChangedListener(it) }
+            val raw = text.toString()
+            withoutTextWatchers { setText(raw) }
         }
     }
 
     private fun Int.dp(): Int = this.dp(context)
 
-    fun requestFocus() = binding.editText.requestFocusAndKeyboard()
+    companion object {
+        private val markdownExecutor = Executors.newSingleThreadExecutor()
+    }
 
-    fun bind(task: NoteTask) {
+    fun requestFocus() = beginEditing()
+
+    fun bind(task: NoteTask, markdownEnabled: Boolean) {
+        setMarkdownEnabled(markdownEnabled)
         taskDepth = task.depth
         taskColor = task.color
         val horizontal = if (inPreview) 0 else 16.dp()

@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import me.msoul.datastore.defaultOf
 import org.qosp.notes.data.history.NoteVersion
@@ -46,6 +48,7 @@ class EditorViewModel(
     var moveCheckedItems: Boolean = false
     private val noteIdFlow: MutableStateFlow<Long?> = MutableStateFlow(null)
     var selectedRange = 0 to 0
+    private val updateMutex = Mutex()
 
     val data = noteIdFlow
         .filterNotNull()
@@ -123,6 +126,10 @@ class EditorViewModel(
 
     fun restoreVersion(version: NoteVersion) = update { note -> version.applyTo(note) }
 
+    fun setMarkdownEnabled(enabled: Boolean) = update { note ->
+        note.copy(isMarkdownEnabled = enabled, modifiedDate = Instant.now().epochSecond)
+    }
+
     fun setNoteTitle(title: String) = update { note ->
         note.copy(
             title = title,
@@ -189,10 +196,14 @@ class EditorViewModel(
     }
 
     private inline fun update(crossinline transform: suspend (Note) -> Note) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val note = data.value.note ?: return@launch
-            val new = transform(note)
-            noteRepository.updateNotes(new)
+        val id = noteIdFlow.value ?: return
+        viewModelScope.launch {
+            updateMutex.withLock {
+                withContext(Dispatchers.IO) {
+                    val note = noteRepository.getById(id).first() ?: return@withContext
+                    noteRepository.updateNotes(transform(note))
+                }
+            }
         }
     }
 
