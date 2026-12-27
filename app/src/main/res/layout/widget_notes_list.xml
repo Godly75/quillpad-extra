@@ -39,7 +39,7 @@
         android:id="@+id/widget_empty_view"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/widget_no_pinned_notes"
+        android:text="@string/widget_empty_notes"
         android:textColor="#B3FFFFFF"
         android:textSize="14sp"
         android:gravity="center"

@@ -1,0 +1,1 @@
+Add separate home widgets for a scrolling note list and a two-column grid. Both show pinned notes first and exclude hidden, archived and deleted notes.

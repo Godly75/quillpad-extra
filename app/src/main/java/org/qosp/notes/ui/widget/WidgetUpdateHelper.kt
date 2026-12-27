@@ -8,16 +8,16 @@ import android.util.Log
 object WidgetUpdateHelper {
     fun updateAllWidgets(context: Context) {
         try {
-            val appWidgetManager = AppWidgetManager.getInstance(context)
-            val appWidgetIds = appWidgetManager.getAppWidgetIds(
-                ComponentName(context, NotesWidgetProvider::class.java)
+            val manager = AppWidgetManager.getInstance(context)
+            val providers = listOf(
+                NotesWidgetProvider::class.java to false,
+                NotesGridWidgetProvider::class.java to true,
             )
-
-            if (appWidgetIds.isNotEmpty()) {
-                appWidgetIds.forEach { appWidgetId ->
-                    NotesWidgetProvider.updateAppWidget(context, appWidgetManager, appWidgetId)
+            for ((provider, grid) in providers) {
+                val ids = manager.getAppWidgetIds(ComponentName(context, provider))
+                for (id in ids) {
+                    NotesWidgetProvider.updateAppWidget(context, manager, id, grid)
                 }
-                Log.d("WidgetUpdateHelper", "Updated ${appWidgetIds.size} widget(s)")
             }
         } catch (e: Exception) {
             Log.e("WidgetUpdateHelper", "Error updating widgets", e)

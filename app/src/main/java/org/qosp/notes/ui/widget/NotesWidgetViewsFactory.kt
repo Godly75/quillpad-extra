@@ -28,9 +28,8 @@ class NotesWidgetViewsFactory(private val context: Context) : RemoteViewsService
         // Called when data is updated
         runBlocking {
             try {
-                notes = noteRepository.getNonDeletedOrArchived().first()
-                    .filter { it.isPinned }
-                    .sortedByDescending { it.modifiedDate }.take(20) // Show up to 20 notes
+                notes = WidgetNoteOrder.visibleNotes(noteRepository.getNonDeletedOrArchived().first())
+
                 Log.d("NotesWidgetFactory", "Loaded ${notes.size} notes")
             } catch (e: Exception) {
                 Log.e("NotesWidgetFactory", "Error loading notes", e)
@@ -57,7 +56,7 @@ class NotesWidgetViewsFactory(private val context: Context) : RemoteViewsService
 
             // Set note title
             val title = note.title.ifBlank {
-                note.content.take(50).lines().firstOrNull()?.trim() ?: "Untitled"
+                note.content.take(50).lines().firstOrNull()?.trim()?.takeIf { it.isNotBlank() } ?: context.getString(R.string.note_untitled)
             }
             views.setTextViewText(R.id.widget_note_title, title)
 
@@ -66,7 +65,7 @@ class NotesWidgetViewsFactory(private val context: Context) : RemoteViewsService
                 note.isList -> {
                     val taskCount = note.taskList.size
                     val doneCount = note.taskList.count { it.isDone }
-                    "$doneCount / $taskCount tasks"
+                    context.getString(R.string.widget_task_count, doneCount, taskCount)
                 }
 
                 note.content.isNotBlank() -> {

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_list_name">Notes list</string>
+    <string name="widget_grid_name">Notes grid (2 columns)</string>
+    <string name="widget_list_description">Scroll through notes in a list, with pinned notes first.</string>
+    <string name="widget_grid_description">Browse notes in two columns, with pinned notes first.</string>
+    <string name="widget_empty_notes">No notes yet. Tap to open the app.</string>
+    <string name="widget_task_count">%1$d / %2$d tasks</string>
+</resources>

@@ -26,8 +26,8 @@ class NotesWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        fun updateAppWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
-            val views = RemoteViews(context.packageName, R.layout.widget_notes_list)
+        fun updateAppWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, grid: Boolean = false) {
+            val views = RemoteViews(context.packageName, if (grid) R.layout.widget_notes_grid else R.layout.widget_notes_list)
 
             val serviceIntent = Intent(context, NotesWidgetService::class.java).apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
