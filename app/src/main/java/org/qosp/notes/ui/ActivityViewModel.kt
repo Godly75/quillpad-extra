@@ -1,6 +1,7 @@
 package org.qosp.notes.ui
 
 import android.net.Uri
+import android.content.ContentResolver
 import android.webkit.MimeTypeMap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -19,6 +20,7 @@ import kotlinx.coroutines.withContext
 import me.msoul.datastore.defaultOf
 import org.qosp.notes.components.MediaStorageManager
 import org.qosp.notes.data.model.Note
+import org.qosp.notes.data.model.MarkdownExport
 import org.qosp.notes.data.model.Notebook
 import org.qosp.notes.data.repo.NoteRepository
 import org.qosp.notes.data.repo.NotebookRepository
@@ -63,6 +65,20 @@ class ActivityViewModel(
 
     var showHiddenNotes: Boolean = false
     var notesToBackup: Set<Note>? = null
+
+    suspend fun exportMarkdown(resolver: ContentResolver, uri: Uri, ids: Set<Long>?) = withContext(Dispatchers.IO) {
+        val notes = noteRepository.getAll().first().filter { note ->
+            if (ids == null) !note.isDeleted else note.id in ids
+        }
+        val output = resolver.openOutputStream(uri, "wt") ?: throw java.io.IOException("Unable to open export destination")
+        output.bufferedWriter(Charsets.UTF_8).use { writer ->
+            notes.forEachIndexed { index, note ->
+                if (index > 0) writer.write("\n\n---\n\n")
+                writer.write(MarkdownExport.note(note))
+            }
+            if (notes.isNotEmpty()) writer.write("\n")
+        }
+    }
     var tempPhotoUri: Uri? = null
 
     fun syncAsync(): Deferred<BaseResult> = syncScope.async { noteRepository.syncNotes() }

@@ -4,6 +4,7 @@ interface TaskRecyclerListener {
     fun onDrag(viewHolder: TaskViewHolder)
     fun onTaskStatusChanged(position: Int, isDone: Boolean)
     fun onTaskContentChanged(position: Int, content: String)
+    fun onTaskEditingFinished(position: Int, content: String)
     fun onNext(position: Int)
     fun canIndent(position: Int): Boolean
     fun onIndentChanged(position: Int, indented: Boolean)

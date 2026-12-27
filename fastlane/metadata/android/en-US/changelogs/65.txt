@@ -1,0 +1,3 @@
+Recognize numbered and hierarchical checklist items.
+Export one note, selected notes or all notes as Markdown.
+Preserve checklist structure when importing from Nextcloud.

@@ -366,6 +366,7 @@ abstract class AbstractNotesFragment(@LayoutRes resId: Int) : BaseFragment(resId
                 R.id.action_hide_selected -> activityModel.hideNotes(*selectedNotes)
                 R.id.action_duplicate_selected -> activityModel.duplicateNotes(*selectedNotes)
                 R.id.action_move_selected -> showMoveToNotebookDialog(*selectedNotes)
+                R.id.action_export_markdown_selected -> exportMarkdown(selectedNotes.toList())
                 R.id.action_export_selected -> {
                     activityModel.notesToBackup = selectedNotes.toSet()
                     exportNotesLauncher.launch(null)
@@ -507,6 +508,9 @@ abstract class AbstractNotesFragment(@LayoutRes resId: Int) : BaseFragment(resId
             }
             action(R.string.action_duplicate, R.drawable.ic_duplicate, condition = isNormal) {
                 activityModel.duplicateNotes(note)
+            }
+            action(R.string.export_markdown_note, R.drawable.ic_markdown, condition = !note.isDeleted) {
+                exportMarkdown(listOf(note))
             }
             action(R.string.action_export, R.drawable.ic_export_note) {
                 activityModel.notesToBackup = setOf(note)

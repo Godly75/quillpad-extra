@@ -46,6 +46,7 @@ class TaskViewHolder(
     private var isContentLoaded: Boolean = false
     private var isChecked: Boolean = false
     private var taskDepth: Int = 0
+    private var boundTaskId: Long? = null
     private var markdownEnabled = false
     private var markdownWatcher: MarkwonEditorTextWatcher? = null
     private var taskColor = org.qosp.notes.data.model.NoteColor.Default
@@ -100,7 +101,18 @@ class TaskViewHolder(
                 textView.setOnClickListener {
                     if (isEnabled && !isChecked) beginEditing()
                 }
-                editText.setOnFocusChangeListener { _, _ -> updateVisibility() }
+                editText.setOnFocusChangeListener { _, focused ->
+                    updateVisibility()
+                    if (!focused) {
+                        val id = boundTaskId
+                        val content = editText.text.toString()
+                        root.post {
+                            if (boundTaskId == id && !editText.hasFocus()) {
+                                listener.onTaskEditingFinished(bindingAdapterPosition, content)
+                            }
+                        }
+                    }
+                }
 
                 checkBox.setOnClickListener {
                     listener.onTaskStatusChanged(bindingAdapterPosition, checkBox.isChecked)
@@ -267,6 +279,7 @@ class TaskViewHolder(
 
     fun bind(task: NoteTask, markdownEnabled: Boolean) {
         setMarkdownEnabled(markdownEnabled)
+        boundTaskId = task.id
         taskDepth = task.depth
         taskColor = task.color
         val horizontal = if (inPreview) 0 else 16.dp()

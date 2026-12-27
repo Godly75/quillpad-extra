@@ -48,6 +48,10 @@
             android:checked="false"
             app:showAsAction="never"/>
     <item
+            android:id="@+id/action_export_all_markdown"
+            android:title="@string/export_markdown_all"
+            app:showAsAction="never"/>
+    <item
             android:id="@+id/action_select_all"
             android:title="@string/action_select_all"
             app:showAsAction="never"/>

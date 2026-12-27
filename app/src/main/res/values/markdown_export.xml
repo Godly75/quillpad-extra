@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="export_markdown_note">Export as Markdown</string>
+    <string name="export_markdown_selected">Export selected as Markdown</string>
+    <string name="export_markdown_all">Export all notes as Markdown</string>
+    <string name="export_markdown_success">Markdown export saved</string>
+    <string name="export_markdown_failed">Could not save Markdown export</string>
+</resources>

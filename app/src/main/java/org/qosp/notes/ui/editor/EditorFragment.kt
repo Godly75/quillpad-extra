@@ -74,6 +74,7 @@ import org.qosp.notes.data.model.Attachment
 import org.qosp.notes.data.model.Note
 import org.qosp.notes.data.model.NoteColor
 import org.qosp.notes.data.model.NoteTask
+import org.qosp.notes.data.model.ListTextParser
 import org.qosp.notes.data.model.TaskHierarchy
 import org.qosp.notes.preferences.LeftSwipeAction
 import org.qosp.notes.databinding.FragmentEditorBinding
@@ -570,6 +571,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                     showColorChangeDialog()
                 }
 
+                R.id.action_export_markdown -> exportMarkdown(listOf(note))
                 R.id.action_export_note -> {
                     activityModel.notesToBackup = setOf(note)
                     exportNotesLauncher.launch(null)
@@ -668,7 +670,13 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                     updateTask(position = position, content = content)
                 }
 
+                override fun onTaskEditingFinished(position: Int, content: String) {
+                    recognizeNumberedTask(position, content)
+                }
+
                 override fun onNext(position: Int) {
+                    val content = tasksAdapter.tasks.getOrNull(position)?.content
+                    if (content != null) recognizeNumberedTask(position, content)
                     jumpToNextTaskOrAdd(position)
                 }
 
@@ -869,6 +877,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
     }
 
     private fun setupMenuItems(note: Note, hasReminders: Boolean) = mainMenu?.run {
+        findItem(R.id.action_export_markdown)?.isVisible = !note.isDeleted
         findItem(R.id.action_version_history)?.isVisible = !note.isDeleted
         findItem(R.id.action_draw)?.isVisible = !note.isDeleted
         findItem(R.id.action_extract_text)?.isVisible = !note.isDeleted
@@ -1306,6 +1315,20 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
         nextTaskId += 1
         recordTaskChange(before)
         model.updateTaskList(tasksAdapter.tasks)
+    }
+
+    private fun recognizeNumberedTask(position: Int, content: String) {
+        val tasks = tasksAdapter.tasks
+        val task = tasks.getOrNull(position) ?: return
+        if (task.content != content) return
+        val parsed = ListTextParser.parseItem(content)?.takeIf { it.numbered } ?: return
+        var updated: List<NoteTask> = tasks.toList()
+        while (updated[position].depth < parsed.numberDepth && TaskHierarchy.canIndent(updated, position)) {
+            updated = TaskHierarchy.setIndented(updated, position, true)
+        }
+        val result = updated.toMutableList()
+        result[position] = result[position].copy(content = parsed.text, isDone = task.isDone || parsed.done)
+        updateTaskHierarchy(result, position)
     }
 
     private fun setTaskColor(position: Int, color: NoteColor) {

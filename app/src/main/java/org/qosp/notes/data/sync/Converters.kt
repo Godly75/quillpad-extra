@@ -1,6 +1,7 @@
 package org.qosp.notes.data.sync
 
 import org.qosp.notes.data.model.IdMapping
+import org.qosp.notes.data.model.ListTextParser
 import org.qosp.notes.data.model.Note
 import org.qosp.notes.data.sync.core.SyncNote
 import org.qosp.notes.data.sync.nextcloud.NextcloudNote
@@ -19,15 +20,21 @@ fun NextcloudNote.asSyncNote() = SyncNote(
 )
 
 // Convert SyncNote to local Note with full content
-fun SyncNote.toLocalNote(defaultPinned: Boolean) = Note(
-    id = 0L, // Will be assigned by a database
-    title = title,
-    content = content ?: "",
-    isPinned = favorite ?: defaultPinned,
-    modifiedDate = lastModified,
-    notebookId = null, // TODO: Handle category to notebook conversion if needed
-    isMarkdownEnabled = true // Default to Markdown enabled
-)
+fun SyncNote.toLocalNote(defaultPinned: Boolean): Note {
+    val body = content.orEmpty()
+    val isChecklist = ListTextParser.isChecklistDocument(body)
+    return Note(
+        id = 0L, // Will be assigned by a database
+        title = title,
+        content = if (isChecklist) "" else body,
+        isList = isChecklist,
+        taskList = if (isChecklist) ListTextParser.parse(body, plainLinesAsItems = false) else emptyList(),
+        isPinned = favorite ?: defaultPinned,
+        modifiedDate = lastModified,
+        notebookId = null, // TODO: Handle category to notebook conversion if needed
+        isMarkdownEnabled = true // Default to Markdown enabled
+    )
+}
 
 fun SyncNote.updateLocalNote(localNote: Note) = localNote.copy(
     title = title,

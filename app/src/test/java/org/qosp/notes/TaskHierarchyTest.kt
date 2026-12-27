@@ -68,6 +68,6 @@ class TaskHierarchyTest {
 
     @Test fun malformedIndentationCannotSkipLevels() {
         val tasks = Note().mdToTaskList("        - [ ] First\n            - [ ] Second\n            - [ ] Third")
-        assertEquals(listOf(0, 1, 2), tasks.depths())
+        assertEquals(listOf(0, 1, 1), tasks.depths())
     }
 }

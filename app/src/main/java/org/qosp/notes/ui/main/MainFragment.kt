@@ -111,6 +111,7 @@ open class MainFragment : AbstractNotesFragment(R.layout.fragment_main) {
         super.onCreateOptionsMenu(menu, inflater)
         inflater.inflate(R.menu.main_top, menu)
         mainMenu = menu
+        menu.findItem(R.id.action_export_all_markdown)?.isVisible = notebookId == null
         setHiddenNotesItemActionText()
         setLayoutChangeActionIcon()
         selectSortMethodItem()
@@ -119,6 +120,7 @@ open class MainFragment : AbstractNotesFragment(R.layout.fragment_main) {
     @Deprecated("Deprecated in Java")
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
+            R.id.action_export_all_markdown -> exportMarkdown()
             R.id.action_search -> findNavController().navigateSafely(actionToSearch())
             R.id.action_layout_mode -> toggleLayoutMode()
             R.id.action_sort_name_asc -> activityModel.setSortMethod(SortMethod.TITLE_ASC)

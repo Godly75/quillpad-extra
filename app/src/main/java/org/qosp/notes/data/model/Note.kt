@@ -96,44 +96,9 @@ data class Note(
         }
     }
 
-    private fun indentationDepth(prefix: String, previousDepth: Int): Int {
-        val width = prefix.count { it == ' ' } + 4 * prefix.count { it == '\t' }
-        val requested = (width + 3) / 4
-        return minOf(requested, 2, (previousDepth + 1).coerceAtLeast(0))
-    }
+    fun stringToTaskList(): List<NoteTask> = ListTextParser.parse(content, plainLinesAsItems = true)
 
-    fun stringToTaskList(): List<NoteTask> {
-        val tasks = mutableListOf<NoteTask>()
-        content.lines().forEachIndexed { index, line ->
-            val prefix = line.takeWhile { it == ' ' || it == '\t' }
-            val depth = indentationDepth(prefix, tasks.lastOrNull()?.depth ?: -1)
-            tasks.add(NoteTask(index.toLong(), line.trim(), false).atDepth(depth))
-        }
-        return tasks
-    }
-
-    fun mdToTaskList(content: String): List<NoteTask> {
-        val pattern = Regex("""^([ \t]*)[-+*] *\[([ xX])](.*)$""")
-        val colorPattern = Regex("""\s*<!-- quillpad-color:([A-Za-z]+) -->\s*$""")
-        val tasks = mutableListOf<NoteTask>()
-        content.lines().forEachIndexed { index, line ->
-            val match = pattern.find(line)
-            if (match != null) {
-                val depth = indentationDepth(match.groupValues[1], tasks.lastOrNull()?.depth ?: -1)
-                val raw = match.groupValues[3].trim()
-                val colorMatch = colorPattern.find(raw)
-                val color = colorMatch?.groupValues?.get(1)?.let { name ->
-                    NoteColor.entries.find { it.name.equals(name, ignoreCase = true) }
-                }
-                val text = if (color != null && colorMatch != null) raw.removeRange(colorMatch.range).trimEnd() else raw
-                tasks.add(NoteTask(index.toLong(), text, match.groupValues[2].equals("x", true), color = color ?: NoteColor.Default).atDepth(depth))
-            } else if (line.isNotBlank() && tasks.isNotEmpty()) {
-                val last = tasks.removeAt(tasks.lastIndex)
-                tasks.add(last.copy(content = last.content + "\n" + line.trim()))
-            }
-        }
-        return tasks
-    }
+    fun mdToTaskList(content: String): List<NoteTask> = ListTextParser.parse(content, plainLinesAsItems = false)
 
     fun toStorableContent(): String {
         return when {

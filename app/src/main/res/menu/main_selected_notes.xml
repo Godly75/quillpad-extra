@@ -34,6 +34,10 @@
             android:title="@string/action_duplicate"
             app:showAsAction="never"/>
     <item
+            android:id="@+id/action_export_markdown_selected"
+            android:title="@string/export_markdown_selected"
+            app:showAsAction="never"/>
+    <item
             android:id="@+id/action_export_selected"
             android:title="@string/action_export"
             app:showAsAction="never"/>

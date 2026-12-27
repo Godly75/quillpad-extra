@@ -15,13 +15,13 @@ Description: |-
 RepoType: git
 Repo: https://github.com/Godly75/quillpad-extra.git
 Builds:
-  - versionName: 1.5.17-extra.4
-    versionCode: 64
-    commit: 1.5.17-extra.4
+  - versionName: 1.5.17-extra.5
+    versionCode: 65
+    commit: 1.5.17-extra.5
     subdir: app
     gradle:
       - yes
 AutoUpdateMode: None
 UpdateCheckMode: None
-CurrentVersion: 1.5.17-extra.4
-CurrentVersionCode: 64
+CurrentVersion: 1.5.17-extra.5
+CurrentVersionCode: 65

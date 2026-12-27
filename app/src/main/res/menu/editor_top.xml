@@ -125,6 +125,11 @@
             android:visible="false"
             app:showAsAction="never"/>
     <item
+            android:id="@+id/action_export_markdown"
+            android:title="@string/export_markdown_note"
+            android:visible="false"
+            app:showAsAction="never"/>
+    <item
             android:id="@+id/action_export_note"
             android:title="@string/action_export"
             app:showAsAction="never"/>

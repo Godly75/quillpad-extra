@@ -1,21 +1,17 @@
 # Distribution preparation
 
-The chosen route is a public GitHub fork followed by an F-Droid submission. The application ID is `io.github.godly75.quillpadextra`, based on the connected GitHub account Godly75. The intended repository is https://github.com/Godly75/quillpad-extra.
+Quillpad Extra is hosted at [Godly75/quillpad-extra](https://github.com/Godly75/quillpad-extra). The development branch is `quillpad-extra`. The app uses the distinct Android application ID `io.github.godly75.quillpadextra`, a separate name and launcher icon. Debug builds add `.debug`.
 
-The original GPL-3.0 license and attribution are retained. The app has a distinct name, application ID and launcher icon. The debug application uses an additional `.debug` suffix.
-
-The upstream support and log-sending actions are hidden until the fork has its own contact details. Automatic crash reporting remains disabled.
+The original GPL-3.0 license and attribution are retained. Automatic crash reporting remains disabled.
 
 ## GitHub
 
-The upstream workflows are guarded by `github.repository == 'quillpad/quillpad'`. A push to a branch named `quillpad-extra` does not match the existing push triggers for `master`, `dev-*` or `v*` tags. The guarded upstream jobs do not publish from a differently named fork. Recheck these conditions before any later push or workflow changes.
+The upstream workflows are guarded by `github.repository == 'quillpad/quillpad'`. A push to `quillpad-extra` does not match the existing push triggers for `master`, `dev-*` or `v*` tags. Recheck these conditions before later pushes or workflow changes.
 
 ## F-Droid
 
-F-Droid reviews source availability, licenses, dependencies and build reproducibility. Forks need a distinct application ID, name and icon. The English Fastlane description and changelog are prepared here. Existing localized store descriptions and screenshots come from upstream and need review before submission.
+No official submission or listing has been made. The [inclusion policy](https://f-droid.org/docs/Inclusion_Policy/) calls for meaningful unique functionality and normally at least six months of public development, with exceptions for demonstrated users, established F-Droid maintainers or event apps. The new fork has not established that history.
 
-After publishing the source and a version tag, prepare an F-Droid metadata merge request or a Request for Packaging. Use the actual immutable commit or tag for the build recipe and verify the build in F-Droid tooling. No submission or release has been made yet.
+The [submission guide](https://f-droid.org/en/docs/Submitting_to_F-Droid_Quick_Start_Guide/) describes a GitLab fdroiddata merge request, source and license review, and an isolated build. A Request for Packaging is another route. The maintainers decide acceptance and publish their own builds.
 
-`FDROID-METADATA.draft.yml` is a starting point for the separate fdroiddata repository. Its proposed tag does not exist until explicitly created and published. The local unsigned release build does not verify the F-Droid build server or guarantee acceptance.
-
-See https://f-droid.org/docs/Inclusion_Policy/ for the current inclusion policy.
+`FDROID-METADATA.draft.yml` is a draft. Its version tag must be created and published before submission, and the recipe and dependencies must be checked with fdroidserver. The local Android build does not verify the F-Droid build. Review localized store descriptions and screenshots before submission.
