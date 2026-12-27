@@ -55,8 +55,15 @@ object ListTextParser {
         val base = indents.minOrNull() ?: 0
         val levels = mutableListOf(base)
         val tasks = mutableListOf<NoteTask>()
+        var previousWasPlainTitle = false
+        var previousWasNumbered = false
+        var numberedSectionBase = 0
         for ((index, line) in lines.withIndex()) {
             val item = parsed[index]
+            if (plainLinesAsItems && line.isBlank() && (previousWasPlainTitle || previousWasNumbered)) {
+                val next = (index + 1 until lines.size).firstOrNull { lines[it].isNotBlank() }
+                if (next != null && parsed[next]?.numbered == true) continue
+            }
             if (item == null && !plainLinesAsItems && line.isBlank()) continue
             if (item == null && !plainLinesAsItems && tasks.isNotEmpty()) {
                 val last = tasks.removeAt(tasks.lastIndex)
@@ -67,7 +74,13 @@ object ListTextParser {
             val indent = item?.indent ?: (prefix.count { it == ' ' } + 4 * prefix.count { it == '\t' })
             while (levels.size > 1 && indent < levels.last()) levels.removeAt(levels.lastIndex)
             if (indent > levels.last()) levels.add(indent)
-            val requested = maxOf(levels.lastIndex, item?.numberDepth ?: 0)
+            if (plainLinesAsItems && item?.numbered == true && previousWasPlainTitle) {
+                numberedSectionBase = ((tasks.lastOrNull()?.depth ?: -1) + 1).coerceIn(0, 2)
+            } else if (item?.numbered != true) {
+                numberedSectionBase = 0
+            }
+            val numberedDepth = if (item?.numbered == true) numberedSectionBase + item.numberDepth else 0
+            val requested = maxOf(levels.lastIndex, numberedDepth)
             val depth = minOf(requested, 2, (tasks.lastOrNull()?.depth ?: -1) + 1)
             tasks.add(
                 NoteTask(
@@ -77,6 +90,8 @@ object ListTextParser {
                     color = item?.color ?: NoteColor.Default,
                 ).atDepth(depth)
             )
+            previousWasPlainTitle = plainLinesAsItems && item == null && line.isNotBlank()
+            previousWasNumbered = item?.numbered == true
         }
         return tasks
     }

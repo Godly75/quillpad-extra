@@ -41,4 +41,18 @@ class ListTextParserTest {
         assertEquals(listOf(0, 1, 2), tasks.map { it.depth })
         assertTrue(tasks[1].isDone)
     }
+
+    @Test fun placesNumberedItemsUnderEachPlainHeading() {
+        val tasks = Note(content = "Overview\nStatus text\nREADY FOR BUILD\n\n1. First\n2. Second\n1.1. Detail\nNEXT BUILD\n1) Third\n2) Fourth").stringToTaskList()
+        assertEquals(listOf(0, 0, 0, 1, 1, 2, 0, 1, 1), tasks.map { it.depth })
+        assertEquals("READY FOR BUILD", tasks[2].content)
+        assertEquals("First", tasks[3].content)
+        assertEquals("NEXT BUILD", tasks[6].content)
+        assertEquals("Third", tasks[7].content)
+    }
+
+    @Test fun preservesTopLevelNumbersWithoutAHeading() {
+        val tasks = Note(content = "1. First\n2. Second\n3. Third").stringToTaskList()
+        assertEquals(listOf(0, 0, 0), tasks.map { it.depth })
+    }
 }

@@ -2,9 +2,11 @@
 <resources>
     <string name="keep_import_title">Import Keep</string>
     <string name="keep_import_summary">Import notes from a Takeout ZIP</string>
-    <string name="keep_import_confirm">Import notes, checklists, labels and available attachments from this ZIP? Trashed notes and unchanged previous imports are skipped. Some exports omit checklist indentation, which must then be set manually.</string>
+    <string name="keep_import_confirm">Import this archive? Update previous imports to replace their text, checklist structure, colors, labels, attachments and pinned or archived status. Local edits to these fields will be overwritten. Unmatched notes are left alone. Some archives do not include indentation.</string>
+    <string name="keep_import_replace">Update previous imports</string>
+    <string name="keep_import_skip">Skip previous imports</string>
     <string name="keep_import_progress">Importing Keep notes…</string>
-    <string name="keep_import_result">Imported: %1$d\nSkipped: %2$d\nFailed notes: %3$d\nMissing attachments: %4$d</string>
+    <string name="keep_import_result">Imported: %1$d\nUpdated: %2$d\nSkipped: %3$d\nFailed notes: %4$d\nMissing attachments: %5$d</string>
     <string name="keep_import_failed">Could not read the Keep archive. Choose a valid Takeout ZIP and try again.</string>
     <string name="keep_remove_title">Remove imported Keep notes</string>
     <string name="keep_remove_summary">Review unchanged imports using the original ZIP</string>

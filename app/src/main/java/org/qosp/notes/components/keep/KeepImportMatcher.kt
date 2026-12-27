@@ -4,6 +4,18 @@ import org.qosp.notes.data.model.Note
 
 /** Matches only unchanged imports. Ambiguous or edited notes are left alone. */
 internal object KeepImportMatcher {
+    /** Used only for older imports that recorded the fingerprint without a note ID. */
+    fun legacyIdentityMatches(imported: KeepNote, existing: Note): Boolean {
+        val source = imported.note
+        if (existing.isDeleted || existing.creationDate != source.creationDate ||
+            existing.modifiedDate != source.modifiedDate || existing.title != source.title ||
+            existing.isList != source.isList) return false
+        fun plain(s: String) = s.replace("**", "").replace("_", "").replace("~~", "")
+        if (plain(existing.content) != plain(source.content)) return false
+        return existing.taskList.map { plain(it.content) to it.isDone } ==
+            source.taskList.map { plain(it.content) to it.isDone }
+    }
+
     fun matches(imported: KeepNote, existing: Note): Boolean {
         val original = imported.note
         if (existing.isDeleted || existing.isHidden || existing.isLocalOnly ||

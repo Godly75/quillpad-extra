@@ -22,7 +22,7 @@ import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 
-data class KeepImportResult(val imported: Int, val skipped: Int, val failed: Int, val missingAttachments: Int)
+data class KeepImportResult(val imported: Int, val skipped: Int, val failed: Int, val missingAttachments: Int, val updated: Int = 0)
 
 data class KeepRemovalCandidate(val note: Note, val fingerprint: String)
 data class KeepRemovalPreview(val candidates: List<KeepRemovalCandidate>, val skipped: Int)
@@ -42,7 +42,7 @@ class KeepImporter(
         private const val MAX_NOTES = 20_000
     }
 
-    suspend fun importArchive(uri: Uri): KeepImportResult = withContext(Dispatchers.IO) {
+    suspend fun importArchive(uri: Uri, replaceExisting: Boolean = false): KeepImportResult = withContext(Dispatchers.IO) {
         val archive = File.createTempFile("keep_import_", ".zip", context.cacheDir)
         try {
             val input = context.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open archive")
@@ -57,7 +57,12 @@ class KeepImporter(
                     .groupBy({ it.first }, { it.second })
                 val importedKeys = context.getSharedPreferences("keep_import", Context.MODE_PRIVATE)
                 val tagCache = mutableMapOf<String, Long>()
+                val existingNotes = if (replaceExisting) notes.getAll().first().filterNot { it.isDeleted } else emptyList()
+                val existingById = existingNotes.associateBy { it.id }
+                val existingByDate = existingNotes.groupBy { it.creationDate }
+                val claimedIds = mutableSetOf<Long>()
                 var imported = 0
+                var updated = 0
                 var skipped = 0
                 var failed = 0
                 var missing = 0
@@ -73,7 +78,8 @@ class KeepImporter(
                         jsonBytes += bytes.size
                         require(jsonBytes <= 128L * 1024 * 1024) { "Too much note data" }
                         val key = fingerprint(entry.name, bytes)
-                        if (importedKeys.getBoolean(key, false)) {
+                        val wasImported = importedKeys.getBoolean(key, false)
+                        if (wasImported && !replaceExisting) {
                             recognized++
                             skipped++
                             continue
@@ -85,6 +91,17 @@ class KeepImporter(
                             skipped++
                             continue
                         }
+                        val existing = if (wasImported) {
+                            val recordedId = importedKeys.getLong("id_" + key, -1L)
+                            if (recordedId >= 0) existingById[recordedId]
+                            else existingByDate[parsed.note.creationDate].orEmpty()
+                                .filter { KeepImportMatcher.legacyIdentityMatches(parsed, it) }.singleOrNull()
+                        } else null
+                        if (wasImported && (existing == null || !claimedIds.add(existing.id))) {
+                            skipped++
+                            continue
+                        }
+                        val missingBefore = missing
                         val attachments = parsed.attachments.mapNotNull { ref ->
                             val media = findAttachment(entry.name, ref.path, byPath)
                             if (media == null || media.size > MAX_ATTACHMENT) {
@@ -119,19 +136,41 @@ class KeepImporter(
                                 null
                             }
                         }
-                        val id = notes.insertNote(parsed.note.copy(attachments = attachments))
+                        val media = if (existing != null && missing != missingBefore) {
+                            files.forEach { it.delete() }
+                            files.clear()
+                            existing.attachments
+                        } else attachments
+                        val replacement = existing?.copy(
+                            title = parsed.note.title, content = parsed.note.content,
+                            isList = parsed.note.isList, taskList = parsed.note.taskList,
+                            isPinned = parsed.note.isPinned, isArchived = parsed.note.isArchived,
+                            color = parsed.note.color, creationDate = parsed.note.creationDate,
+                            modifiedDate = parsed.note.modifiedDate, attachments = media,
+                        )
+                        val id = if (replacement != null) {
+                            notes.updateNotes(replacement, sync = false)
+                            replacement.id
+                        } else notes.insertNote(parsed.note.copy(attachments = media))
                         inserted = true
                         importedKeys.edit().putBoolean(key, true).putLong("id_" + key, id).commit()
-                        imported++
+                        if (existing != null) {
+                            for (tag in existing.tags.filter { it.name !in parsed.labels }) {
+                                tags.deleteTagFromNote(tag.id, id, shouldSync = false)
+                            }
+                        }
                         for (label in parsed.labels) {
                             val tagId = tagCache[label] ?: (tags.getByName(label).first()?.id
                                 ?: tags.insert(Tag(label))).also { tagCache[label] = it }
-                            tags.addTagToNote(tagId, id)
+                            tags.addTagToNote(tagId, id, shouldSync = false)
                         }
+                        val finalNote = notes.getById(id).first()
+                        if (finalNote != null) notes.updateNotes(finalNote.copy(tags = tags.getByNoteId(id).first()))
+                        if (replacement != null) updated++ else imported++
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        if (!inserted) failed++
+                        failed++
                     } finally {
                         if (!inserted) files.forEach { it.delete() }
                     }
@@ -139,7 +178,7 @@ class KeepImporter(
                 if (recognized == 0) {
                     throw IOException("No Keep notes found")
                 }
-                KeepImportResult(imported, skipped, failed, missing)
+                KeepImportResult(imported, skipped, failed, missing, updated)
             }
         } finally {
             archive.delete()

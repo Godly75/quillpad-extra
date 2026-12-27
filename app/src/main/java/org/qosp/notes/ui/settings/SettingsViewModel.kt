@@ -25,8 +25,8 @@ class SettingsViewModel(
     private val tagRepository: TagRepository
 ) : ViewModel() {
 
-    suspend fun importKeep(context: Context, uri: Uri) =
-        KeepImporter(context.applicationContext, noteRepository, tagRepository).importArchive(uri)
+    suspend fun importKeep(context: Context, uri: Uri, replaceExisting: Boolean) =
+        KeepImporter(context.applicationContext, noteRepository, tagRepository).importArchive(uri, replaceExisting)
 
     suspend fun previewKeepRemoval(context: Context, uri: Uri) =
         KeepImporter(context.applicationContext, noteRepository, tagRepository).previewRemoval(uri)

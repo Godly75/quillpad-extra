@@ -1,0 +1,1 @@
+Add an option to update previous archive imports, including colors, labels, checklist structure and supported text formatting. Convert numbered lines beneath plain headings into nested checklist items.

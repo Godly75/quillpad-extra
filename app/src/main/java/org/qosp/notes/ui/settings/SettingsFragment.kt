@@ -53,36 +53,40 @@ class SettingsFragment : BaseFragment(resId = R.layout.fragment_settings) {
                 .setTitle(R.string.keep_import_title)
                 .setMessage(R.string.keep_import_confirm)
                 .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.keep_import_title) { _, _ ->
-                    val context = requireContext().applicationContext
-                    importDialog = AlertDialog.Builder(requireContext())
-                        .setMessage(R.string.keep_import_progress)
-                        .setCancelable(false)
-                        .show()
-                    viewLifecycleOwner.lifecycleScope.launch {
-                        try {
-                            val result = model.importKeep(context, uri)
-                            importDialog?.dismiss()
-                            importDialog = null
-                            if (isAdded && view != null) {
-                                AlertDialog.Builder(requireContext())
-                                    .setTitle(R.string.keep_import_title)
-                                    .setMessage(getString(R.string.keep_import_result, result.imported, result.skipped, result.failed, result.missingAttachments))
-                                    .setPositiveButton(android.R.string.ok, null).show()
-                            }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            importDialog?.dismiss()
-                            importDialog = null
-                            if (isAdded && view != null) {
-                                AlertDialog.Builder(requireContext())
-                                    .setMessage(R.string.keep_import_failed)
-                                    .setPositiveButton(android.R.string.ok, null).show()
-                            }
-                        }
-                    }
-                }.show()
+                .setPositiveButton(R.string.keep_import_replace) { _, _ -> startKeepImport(uri, true) }
+                .setNeutralButton(R.string.keep_import_skip) { _, _ -> startKeepImport(uri, false) }
+                .show()
+        }
+    }
+
+    private fun startKeepImport(uri: Uri, replaceExisting: Boolean) {
+        val context = requireContext().applicationContext
+        importDialog = AlertDialog.Builder(requireContext())
+            .setMessage(R.string.keep_import_progress)
+            .setCancelable(false)
+            .show()
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val result = model.importKeep(context, uri, replaceExisting)
+                importDialog?.dismiss()
+                importDialog = null
+                if (isAdded && view != null) {
+                    AlertDialog.Builder(requireContext())
+                        .setTitle(R.string.keep_import_title)
+                        .setMessage(getString(R.string.keep_import_result, result.imported, result.updated, result.skipped, result.failed, result.missingAttachments))
+                        .setPositiveButton(android.R.string.ok, null).show()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                importDialog?.dismiss()
+                importDialog = null
+                if (isAdded && view != null) {
+                    AlertDialog.Builder(requireContext())
+                        .setMessage(R.string.keep_import_failed)
+                        .setPositiveButton(android.R.string.ok, null).show()
+                }
+            }
         }
     }
 
