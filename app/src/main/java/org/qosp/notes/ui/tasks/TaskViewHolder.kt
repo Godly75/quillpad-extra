@@ -55,7 +55,7 @@ class TaskViewHolder(
 
     init {
         with(binding) {
-            val verticalPadding = if (inPreview) 4.dp() else 0.dp()
+            val verticalPadding = if (inPreview) 4.dp() else 8.dp()
             val horizonalPading = if (inPreview) 0.dp() else 16.dp()
 
             root.setPadding(
@@ -84,7 +84,7 @@ class TaskViewHolder(
                 }
             }
 
-            deleteTask.isVisible = !inPreview
+
             dragHandle.isVisible = !inPreview
             taskOptions.isVisible = !inPreview
 
@@ -97,10 +97,7 @@ class TaskViewHolder(
                 }
                 taskOptions.contentDescription = context.getString(R.string.task_options)
                 taskOptions.setOnClickListener { showOptions() }
-                deleteTask.setOnClickListener {
-                    val position = bindingAdapterPosition
-                    if (position != RecyclerView.NO_POSITION) listener.onDelete(position)
-                }
+
 
                 textView.setTextIsSelectable(false)
                 textView.setOnClickListener {
@@ -172,7 +169,7 @@ class TaskViewHolder(
             field = enabled
             with(binding) {
                 dragHandle.isVisible = enabled
-                deleteTask.isVisible = enabled
+
                 taskOptions.isVisible = enabled
                 if (!enabled) editText.clearFocus()
                 updateVisibility()
@@ -293,7 +290,7 @@ class TaskViewHolder(
         taskDepth = task.depth
         taskColor = task.color
         val horizontal = if (inPreview) 0 else 16.dp()
-        val vertical = if (inPreview) 4.dp() else 0
+        val vertical = if (inPreview) 4.dp() else 8.dp()
         binding.root.setPaddingRelative(horizontal + taskDepth * 24.dp(), vertical, horizontal, vertical)
         val color = task.color.taskTextColor(context)
         if (color == null) {

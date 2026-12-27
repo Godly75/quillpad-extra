@@ -1,0 +1,1 @@
+Remove the direct delete button from checklist rows. Align drag handles and checkboxes to the top and add more space between items. Keep deletion in the item menu.

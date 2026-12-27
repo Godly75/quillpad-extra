@@ -23,8 +23,8 @@ android {
         applicationId = "io.github.godly75.quillpadextra"
         minSdk = 24
         targetSdk = 37
-        versionCode = 66
-        versionName = "1.5.17-extra.6"
+        versionCode = 67
+        versionName = "1.5.17-extra.7"
 
         testInstrumentationRunner = "org.qosp.notes.TestRunner"
 
