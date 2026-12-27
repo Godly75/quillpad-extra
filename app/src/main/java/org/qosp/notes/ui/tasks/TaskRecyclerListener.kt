@@ -10,5 +10,6 @@ interface TaskRecyclerListener {
     fun onIndentChanged(position: Int, indented: Boolean)
     fun onTaskColorChanged(position: Int, color: org.qosp.notes.data.model.NoteColor)
     fun onTaskFormatChanged(position: Int, marker: String)
+    fun onTaskMarkdownEditor(position: Int)
     fun onDelete(position: Int)
 }

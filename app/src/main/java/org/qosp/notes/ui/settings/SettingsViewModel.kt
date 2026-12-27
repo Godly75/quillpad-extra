@@ -1,6 +1,10 @@
 package org.qosp.notes.ui.settings
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
+import org.qosp.notes.components.keep.KeepImporter
+import org.qosp.notes.data.repo.TagRepository
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -16,8 +20,12 @@ import org.qosp.notes.preferences.SyncMode
 
 class SettingsViewModel(
     private val preferenceRepository: PreferenceRepository,
-    private val noteRepository: NoteRepository
+    private val noteRepository: NoteRepository,
+    private val tagRepository: TagRepository
 ) : ViewModel() {
+
+    suspend fun importKeep(context: Context, uri: Uri) =
+        KeepImporter(context.applicationContext, noteRepository, tagRepository).importArchive(uri)
 
     val appPreferences = preferenceRepository.getAll()
     val loggedInUsername = NextcloudConfig.fromPreferences(preferenceRepository).map { it?.username }

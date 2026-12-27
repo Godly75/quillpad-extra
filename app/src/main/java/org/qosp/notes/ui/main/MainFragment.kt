@@ -1,5 +1,7 @@
 package org.qosp.notes.ui.main
 
+import android.app.AlertDialog
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
@@ -16,7 +18,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavDirections
 import androidx.navigation.fragment.FragmentNavigatorExtras
 import androidx.navigation.fragment.findNavController
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
+import org.qosp.notes.data.model.Note
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.appbar.AppBarLayout
 import kotlinx.coroutines.launch
@@ -44,6 +48,56 @@ open class MainFragment : AbstractNotesFragment(R.layout.fragment_main) {
     override val model: MainViewModel by viewModel()
 
     open val notebookId: Long? = null
+
+    private var arrangingNotes = false
+    private var cardGestures: NoteCardGestures? = null
+    private var cardTouchHelper: ItemTouchHelper? = null
+    private val orderPreferences by lazy {
+        requireContext().getSharedPreferences("note_card_order", Context.MODE_PRIVATE)
+    }
+    private val orderKey get() = "scope_" + (notebookId?.toString() ?: "all")
+    private val manualOrder get() = orderPreferences.getBoolean(orderKey + "_manual", false)
+
+    private fun savedOrder(): List<Long> = orderPreferences.getString(orderKey, "").orEmpty()
+        .split(',').mapNotNull { it.toLongOrNull() }
+
+    private fun saveOrder(notes: List<Note>) {
+        val ids = notes.map { it.id }
+        val remaining = savedOrder().filterNot { it in ids }
+        orderPreferences.edit().putString(orderKey, (ids + remaining).distinct().joinToString(","))
+            .putBoolean(orderKey + "_manual", true).apply()
+    }
+
+    override fun onNotesChanged(notes: List<Note>) {
+        if (cardGestures?.isDragging == true) return
+        if (!manualOrder) {
+            super.onNotesChanged(notes)
+            return
+        }
+        val rank = savedOrder().withIndex().associate { it.value to it.index }
+        super.onNotesChanged(notes.sortedWith(compareByDescending<Note> { it.isPinned }
+            .thenBy { rank[it.id] ?: Int.MAX_VALUE }))
+    }
+
+    private fun deleteCard(note: Note) {
+        if (data.noteDeletionTimeInDays == 0L) {
+            AlertDialog.Builder(requireContext())
+                .setMessage(R.string.confirm_permanent_note_delete)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.action_delete) { _, _ -> activityModel.deleteNotes(note) }
+                .show()
+            return
+        }
+        activityModel.deleteNotes(note)
+        showNoteUndo(getString(R.string.indicator_moved_note_to_bin)) { activityModel.restoreNotes(note) }
+    }
+
+    override fun onDestroyView() {
+        cardTouchHelper?.attachToRecyclerView(null)
+        cardTouchHelper = null
+        cardGestures = null
+        super.onDestroyView()
+    }
 
     private val chooseFileLauncher = registerForActivityResult(ChooseFilesContract) { uris ->
         if (uris.isEmpty()) return@registerForActivityResult
@@ -94,6 +148,18 @@ open class MainFragment : AbstractNotesFragment(R.layout.fragment_main) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         model.initialize(notebookId)
+        arrangingNotes = savedInstanceState?.getBoolean("arranging_notes") ?: false
+        cardGestures = NoteCardGestures(
+            recyclerAdapter,
+            arranging = { arrangingNotes },
+            enabled = { !inSelectionMode },
+            onOrderChanged = { notes ->
+                saveOrder(notes)
+                onNotesChanged(data.notes)
+            },
+            onDelete = ::deleteCard,
+        )
+        cardTouchHelper = ItemTouchHelper(cardGestures!!).also { it.attachToRecyclerView(recyclerView) }
 
         setupFab()
         setupBottomAppBar()
@@ -106,12 +172,18 @@ open class MainFragment : AbstractNotesFragment(R.layout.fragment_main) {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean("arranging_notes", arrangingNotes)
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
         super.onCreateOptionsMenu(menu, inflater)
         inflater.inflate(R.menu.main_top, menu)
         mainMenu = menu
         menu.findItem(R.id.action_export_all_markdown)?.isVisible = notebookId == null
+        menu.findItem(R.id.action_arrange_notes)?.isChecked = arrangingNotes
         setHiddenNotesItemActionText()
         setLayoutChangeActionIcon()
         selectSortMethodItem()
@@ -119,7 +191,26 @@ open class MainFragment : AbstractNotesFragment(R.layout.fragment_main) {
 
     @Deprecated("Deprecated in Java")
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        val sortActions = setOf(
+            R.id.action_sort_name_asc, R.id.action_sort_name_desc, R.id.action_sort_created_asc,
+            R.id.action_sort_created_desc, R.id.action_sort_modified_asc, R.id.action_sort_modified_desc
+        )
+        if (item.itemId in sortActions) {
+            orderPreferences.edit().putBoolean(orderKey + "_manual", false).apply()
+            arrangingNotes = false
+            mainMenu?.findItem(R.id.action_arrange_notes)?.isChecked = false
+            onNotesChanged(data.notes)
+        }
         when (item.itemId) {
+            R.id.action_arrange_notes -> {
+                arrangingNotes = !arrangingNotes
+                item.isChecked = arrangingNotes
+                if (arrangingNotes) {
+                    if (!manualOrder) saveOrder(recyclerAdapter.currentList)
+                    onMessageAvailable(getString(R.string.arrange_notes_hint))
+                }
+                return true
+            }
             R.id.action_export_all_markdown -> exportMarkdown()
             R.id.action_search -> findNavController().navigateSafely(actionToSearch())
             R.id.action_layout_mode -> toggleLayoutMode()
@@ -155,6 +246,7 @@ open class MainFragment : AbstractNotesFragment(R.layout.fragment_main) {
     }
 
     override fun onNoteLongClick(noteId: Long, position: Int, viewBinding: LayoutNoteBinding): Boolean {
+        if (arrangingNotes) return true
         showMenuForNote(position)
         return true
     }

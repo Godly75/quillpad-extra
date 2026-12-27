@@ -46,6 +46,13 @@ class EditorViewModel(
     var inEditMode: Boolean = false
     var isNotInitialized = true
     var moveCheckedItems: Boolean = false
+
+    fun changeMoveCheckedItems(enabled: Boolean) {
+        moveCheckedItems = enabled
+        viewModelScope.launch(Dispatchers.IO) {
+            preferenceRepository.set(if (enabled) MoveCheckedItems.YES else MoveCheckedItems.NO)
+        }
+    }
     private val noteIdFlow: MutableStateFlow<Long?> = MutableStateFlow(null)
     var selectedRange = 0 to 0
     private val updateMutex = Mutex()

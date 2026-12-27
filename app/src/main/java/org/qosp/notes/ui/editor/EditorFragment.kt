@@ -94,6 +94,7 @@ import org.qosp.notes.ui.editor.dialog.InsertImageDialog
 import org.qosp.notes.ui.editor.dialog.InsertTableDialog
 import org.qosp.notes.ui.editor.history.EditHistory
 import org.qosp.notes.ui.tasks.TaskMarkdown
+import org.qosp.notes.ui.tasks.TaskMarkdownDialog
 import org.qosp.notes.ui.editor.markdown.MarkdownSpan
 import org.qosp.notes.ui.editor.markdown.applyTo
 import org.qosp.notes.ui.editor.markdown.insertMarkdown
@@ -470,6 +471,16 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             requireContext().resources.getDimension(R.dimen.app_bar_elevation)
         )
 
+        childFragmentManager.setFragmentResultListener(TaskMarkdownDialog.RESULT, viewLifecycleOwner) { _, bundle ->
+            val id = bundle.getLong(TaskMarkdownDialog.TASK_ID)
+            val position = tasksAdapter.tasks.indexOfFirst { it.id == id }
+            val content = bundle.getString(TaskMarkdownDialog.CONTENT)
+            if (position >= 0 && content != null) {
+                updateTask(position, content = content)
+                tasksAdapter.notifyItemChanged(position)
+            }
+        }
+
         setFragmentResultListener(RECORD_CODE) { _, bundle ->
             val attachment = bundle.getParcelable<Attachment>(RECORDED_ATTACHMENT) ?: return@setFragmentResultListener
             model.insertAttachments(attachment)
@@ -611,6 +622,19 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                     setupScreenAlwaysOn(!note.screenAlwaysOn)
                 }
 
+                R.id.action_auto_move_completed -> {
+                    val enabled = !model.moveCheckedItems
+                    model.changeMoveCheckedItems(enabled)
+                    item.isChecked = enabled
+                    if (enabled) updateTaskHierarchy(TaskHierarchy.moveCompletedToBottom(tasksAdapter.tasks), -1)
+                    true
+                }
+
+                R.id.action_move_completed_bottom -> {
+                    updateTaskHierarchy(TaskHierarchy.moveCompletedToBottom(tasksAdapter.tasks), -1)
+                    true
+                }
+
                 R.id.action_uncheck_all_tasks -> {
                     uncheckAllTasks()
                     true
@@ -694,13 +718,25 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                     val task = tasksAdapter.tasks.getOrNull(position) ?: return
                     if (task.content.isBlank()) return
                     val text = task.content
-                    val formatted = TaskMarkdown.toggle(text, marker)
+                    val formatted = if (marker.isEmpty()) TaskMarkdown.clearFormatting(text) else TaskMarkdown.toggle(text, marker)
                     updateTask(position, content = formatted)
                     tasksAdapter.notifyItemChanged(position)
                 }
 
+                override fun onTaskMarkdownEditor(position: Int) {
+                    val task = tasksAdapter.tasks.getOrNull(position) ?: return
+                    TaskMarkdownDialog.create(task.id, task.content).show(childFragmentManager, "task_markdown_editor")
+                }
+
                 override fun onDelete(position: Int) {
-                    updateTaskHierarchy(TaskHierarchy.remove(tasksAdapter.tasks, position), position)
+                    val before = tasksAdapter.tasks.toList()
+                    val after = TaskHierarchy.remove(before, position)
+                    if (before == after) return
+                    updateTaskHierarchy(after, position)
+                    Snackbar.make(binding.root, R.string.task_delete, Snackbar.LENGTH_LONG)
+                        .setAction(R.string.editor_undo) {
+                            if (tasksAdapter.tasks == after) updateTaskHierarchy(before, position)
+                        }.show()
                 }
             },
             markwon = markwon,
@@ -945,6 +981,11 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             isVisible = !note.isDeleted
         }
 
+        findItem(R.id.action_auto_move_completed)?.apply {
+            isVisible = note.isList && !note.isDeleted
+            isChecked = model.moveCheckedItems
+        }
+        findItem(R.id.action_move_completed_bottom)?.isVisible = note.isList && !note.isDeleted
         findItem(R.id.action_uncheck_all_tasks)?.apply {
             isVisible = note.isList && !note.isDeleted
         }
@@ -1371,31 +1412,13 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
         )
         tasks[position] = newTask
 
-        // Moving individual checked items would detach them from their parent.
-        if (oldTask.isDone != newTask.isDone && model.moveCheckedItems && tasks.none { it.isSubtask }) {
-            binding.scrollView.findFocus()?.clearFocus()
-            if (newTask.isDone) {
-                // Move to very end
-                tasks.removeAt(position)
-                tasks.add(newTask)
-
-                tasksAdapter.notifyItemMoved(position, tasks.indexOf(newTask))
-                tasksAdapter.notifyItemRangeChanged(position, tasks.size - position)
-            } else {
-                // Move to after last open task or to very beginning if all tasks are done
-                val newPosition = tasks.indexOfLast { it.id != newTask.id && !it.isDone } + 1
-
-                // Only move upwards; don't move further down
-                if (newPosition < position) {
-                    tasks.removeAt(position)
-                    tasks.add(newPosition, newTask)
-
-                    tasksAdapter.notifyItemMoved(position, newPosition)
-                    tasksAdapter.notifyItemRangeChanged(newPosition, position - newPosition + 1)
-                }
+        if (oldTask.isDone != newTask.isDone && model.moveCheckedItems) {
+            val sorted = TaskHierarchy.moveCompletedToBottom(tasks)
+            if (sorted != tasks) {
+                binding.scrollView.findFocus()?.clearFocus()
+                tasksAdapter.submitList(sorted)
             }
         }
-
         recordTaskChange(before, if (content != null && isDone == null) "task:" + oldTask.id else null)
         model.updateTaskList(tasksAdapter.tasks)
     }

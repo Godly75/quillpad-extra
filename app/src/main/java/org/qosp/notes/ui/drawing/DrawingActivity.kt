@@ -17,6 +17,10 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import org.qosp.notes.BuildConfig
 import org.qosp.notes.R
 import java.io.File
@@ -61,6 +65,18 @@ class DrawingActivity : Activity() {
 
         drawing = DrawingView(this, bitmap)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        // Keep the drawing controls clear of status bars, cutouts and navigation bars.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
+        root.setBackgroundColor(Color.DKGRAY)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
         val controls = LinearLayout(this)
         fun button(label: String, action: () -> Unit) {
             controls.addView(Button(this).apply {
@@ -81,6 +97,7 @@ class DrawingActivity : Activity() {
         root.addView(controls)
         root.addView(drawing, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+        ViewCompat.requestApplyInsets(root)
     }
 
     private fun save() {

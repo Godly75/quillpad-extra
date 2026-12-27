@@ -37,6 +37,11 @@
         </menu>
     </item>
     <item
+            android:id="@+id/action_arrange_notes"
+            android:title="@string/arrange_notes"
+            android:checkable="true"
+            app:showAsAction="never"/>
+    <item
             android:id="@+id/action_layout_mode"
             android:title="@string/preferences_layout_mode"
             android:visible="false"

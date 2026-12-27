@@ -49,6 +49,22 @@ object TaskHierarchy {
         return result
     }
 
+    /** Moves completed siblings after open siblings while keeping each subtree together. */
+    fun moveCompletedToBottom(tasks: List<NoteTask>): List<NoteTask> {
+        fun sortSiblings(start: Int, end: Int): List<NoteTask> {
+            val groups = mutableListOf<List<NoteTask>>()
+            var index = start
+            while (index < end) {
+                val next = minOf(subtreeEnd(tasks, index), end)
+                groups.add(listOf(tasks[index]) + sortSiblings(index + 1, next))
+                index = next
+            }
+            return groups.filterNot { it.first().isDone }.flatten() +
+                groups.filter { it.first().isDone }.flatten()
+        }
+        return sortSiblings(0, tasks.size)
+    }
+
     fun move(tasks: List<NoteTask>, from: Int, to: Int): List<NoteTask> {
         if (from !in tasks.indices || to !in tasks.indices || from == to) return tasks
         val end = subtreeEnd(tasks, from)

@@ -323,6 +323,23 @@ abstract class AbstractNotesFragment(@LayoutRes resId: Int) : BaseFragment(resId
         snackbar?.show()
     }
 
+    protected fun showNoteUndo(message: String, undo: () -> Unit) {
+        snackbar?.dismiss()
+        snackbar = Snackbar.make(snackbarLayout ?: return, message, BaseTransientBottomBar.LENGTH_LONG).apply {
+            if (snackbarAnchor != null) anchorView = snackbarAnchor
+            setAction(R.string.editor_undo) { undo() }
+            addCallback(object : BaseTransientBottomBar.BaseCallback<Snackbar>() {
+                override fun onDismissed(transientBottomBar: Snackbar?, event: Int) {
+                    if (snackbar === transientBottomBar) {
+                        snackbar?.anchorView = null
+                        snackbar = null
+                    }
+                }
+            })
+        }
+        snackbar?.show()
+    }
+
     private fun setupSecondaryToolbar() {
         val secondaryToolbar = secondaryToolbar ?: return
         secondaryToolbar.inflateMenu(secondaryToolbarMenuRes)

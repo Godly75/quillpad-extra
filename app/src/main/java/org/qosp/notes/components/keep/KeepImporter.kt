@@ -1,0 +1,187 @@
+package org.qosp.notes.components.keep
+
+import android.content.Context
+import android.net.Uri
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import org.qosp.notes.App
+import org.qosp.notes.data.model.Attachment
+import org.qosp.notes.data.model.Tag
+import org.qosp.notes.data.repo.NoteRepository
+import org.qosp.notes.data.repo.TagRepository
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+
+data class KeepImportResult(val imported: Int, val skipped: Int, val failed: Int, val missingAttachments: Int)
+
+/** Imports a user-selected Takeout archive into private app storage. */
+class KeepImporter(
+    private val context: Context,
+    private val notes: NoteRepository,
+    private val tags: TagRepository,
+) {
+    companion object {
+        private const val MAX_ARCHIVE = 1024L * 1024 * 1024
+        private const val MAX_JSON = 4L * 1024 * 1024
+        private const val MAX_ATTACHMENT = 100L * 1024 * 1024
+        private const val MAX_ENTRIES = 100_000
+        private const val MAX_NOTES = 20_000
+    }
+
+    suspend fun importArchive(uri: Uri): KeepImportResult = withContext(Dispatchers.IO) {
+        val archive = File.createTempFile("keep_import_", ".zip", context.cacheDir)
+        try {
+            val input = context.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open archive")
+            input.use { source -> archive.outputStream().use { source.copyLimitedTo(it, MAX_ARCHIVE) } }
+            ZipFile(archive).use { zip ->
+                val all = zip.entries().asSequence().take(MAX_ENTRIES + 1).toList()
+                require(all.size <= MAX_ENTRIES) { "Too many archive entries" }
+                val entries = all.filter { !it.isDirectory && isKeepPath(it.name) }
+                val jsonEntries = entries.filter { it.name.endsWith(".json", ignoreCase = true) }
+                require(jsonEntries.size <= MAX_NOTES) { "Too many notes" }
+                val byPath = entries.mapNotNull { entry -> cleanPath(entry.name)?.let { it to entry } }
+                    .groupBy({ it.first }, { it.second })
+                val importedKeys = context.getSharedPreferences("keep_import", Context.MODE_PRIVATE)
+                val tagCache = mutableMapOf<String, Long>()
+                var imported = 0
+                var skipped = 0
+                var failed = 0
+                var missing = 0
+                var mediaBytes = 0L
+                var recognized = 0
+                var jsonBytes = 0L
+                for (entry in jsonEntries) {
+                    currentCoroutineContext().ensureActive()
+                    val files = mutableListOf<File>()
+                    var inserted = false
+                    try {
+                        val bytes = zip.getInputStream(entry).use { it.readLimited(MAX_JSON) }
+                        jsonBytes += bytes.size
+                        require(jsonBytes <= 128L * 1024 * 1024) { "Too much note data" }
+                        val key = fingerprint(entry.name, bytes)
+                        if (importedKeys.getBoolean(key, false)) {
+                            recognized++
+                            skipped++
+                            continue
+                        }
+                        val parsed = KeepNoteParser.parse(bytes.toString(Charsets.UTF_8))
+                        if (parsed != null) recognized++
+                        if (parsed == null) continue
+                        if (parsed.trashed) {
+                            skipped++
+                            continue
+                        }
+                        val attachments = parsed.attachments.mapNotNull { ref ->
+                            val media = findAttachment(entry.name, ref.path, byPath)
+                            if (media == null || media.size > MAX_ATTACHMENT) {
+                                missing++
+                                return@mapNotNull null
+                            }
+                            try {
+                                val name = ref.path.replace('\\', '/').substringAfterLast('/')
+                                val ext = name.substringAfterLast('.', "").takeIf { it.matches(Regex("[A-Za-z0-9]{1,10}")) }
+                                val dir = File(context.filesDir, App.MEDIA_FOLDER).apply { mkdirs() }
+                                val file = File.createTempFile("keep_", if (ext == null) ".bin" else "." + ext, dir)
+                                files.add(file)
+                                val written = try {
+                                    zip.getInputStream(media).use { source ->
+                                        file.outputStream().use { source.copyLimitedTo(it, minOf(MAX_ATTACHMENT, MAX_ARCHIVE - mediaBytes)) }
+                                }
+                                } catch (e: IOException) {
+                                    file.delete()
+                                    files.remove(file)
+                                    throw e
+                                }
+                                mediaBytes += written
+                                val type = when {
+                                    ref.mimeType.startsWith("image/", true) -> Attachment.Type.IMAGE
+                                    ref.mimeType.startsWith("audio/", true) -> Attachment.Type.AUDIO
+                                    ref.mimeType.startsWith("video/", true) -> Attachment.Type.VIDEO
+                                    else -> Attachment.Type.GENERIC
+                                }
+                                Attachment(type = type, path = file.name, description = name)
+                            } catch (e: IOException) {
+                                missing++
+                                null
+                            }
+                        }
+                        val id = notes.insertNote(parsed.note.copy(attachments = attachments))
+                        inserted = true
+                        importedKeys.edit().putBoolean(key, true).commit()
+                        imported++
+                        for (label in parsed.labels) {
+                            val tagId = tagCache[label] ?: (tags.getByName(label).first()?.id
+                                ?: tags.insert(Tag(label))).also { tagCache[label] = it }
+                            tags.addTagToNote(tagId, id)
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        if (!inserted) failed++
+                    } finally {
+                        if (!inserted) files.forEach { it.delete() }
+                    }
+                }
+                if (recognized == 0) {
+                    throw IOException("No Keep notes found")
+                }
+                KeepImportResult(imported, skipped, failed, missing)
+            }
+        } finally {
+            archive.delete()
+        }
+    }
+
+    private fun findAttachment(notePath: String, ref: String, entries: Map<String, List<ZipEntry>>): ZipEntry? {
+        val cleaned = cleanPath(ref) ?: return null
+        val parent = cleanPath(notePath)?.substringBeforeLast('/', "") ?: return null
+        val direct = listOf(parent + "/" + cleaned, cleaned).mapNotNull { entries[it]?.singleOrNull() }
+        if (direct.isNotEmpty()) return direct.first()
+        return entries.filterKeys { it.substringAfterLast('/') == cleaned.substringAfterLast('/') }
+            .values.flatten().singleOrNull()
+    }
+
+    private fun isKeepPath(path: String): Boolean {
+        val clean = cleanPath(path) ?: return false
+        return '/' !in clean || clean.split('/').dropLast(1).any { it.equals("Keep", true) }
+    }
+
+    private fun cleanPath(path: String): String? {
+        val parts = path.replace('\\', '/').split('/').filter { it.isNotEmpty() && it != "." }
+        if (parts.any { it == ".." } || parts.isEmpty()) return null
+        return parts.joinToString("/")
+    }
+
+    private fun fingerprint(name: String, bytes: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        digest.update(name.toByteArray(Charsets.UTF_8))
+        digest.update(0.toByte())
+        return digest.digest(bytes).joinToString("") { "%02x".format(it) }
+    }
+
+    private fun InputStream.readLimited(limit: Long): ByteArray =
+        java.io.ByteArrayOutputStream().also { copyLimitedTo(it, limit) }.toByteArray()
+
+    private fun InputStream.copyLimitedTo(output: OutputStream, limit: Long): Long {
+        require(limit >= 0)
+        val buffer = ByteArray(8192)
+        var total = 0L
+        while (true) {
+            val read = read(buffer)
+            if (read < 0) break
+            total += read
+            if (total > limit) throw IOException("Import size limit exceeded")
+            output.write(buffer, 0, read)
+        }
+        return total
+    }
+}

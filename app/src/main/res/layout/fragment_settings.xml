@@ -264,6 +264,13 @@
                     app:iconSrc="@drawable/ic_restore"/>
 
                 <org.qosp.notes.ui.utils.views.PreferenceView
+                    android:id="@+id/setting_import_keep"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:text="@string/keep_import_title"
+                    app:subText="@string/keep_import_summary"
+                    app:iconSrc="@drawable/ic_restore" />
+                <org.qosp.notes.ui.utils.views.PreferenceView
                     android:id="@+id/setting_backup_strategy"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

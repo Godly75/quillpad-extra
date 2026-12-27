@@ -1,0 +1,4 @@
+Import Keep Takeout ZIP archives locally.
+Edit and preview Markdown for individual checklist items, or clear their formatting.
+Move checked items to the bottom while keeping nested groups together.
+Keep drawing controls clear of system bars.

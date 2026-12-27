@@ -9,7 +9,6 @@
     <locale android:name="fr"/>
     <locale android:name="it"/>
     <locale android:name="nb-NO"/>
-    <locale android:name="nl"/>
     <locale android:name="pl"/>
     <locale android:name="pt-BR"/>
     <locale android:name="ru"/>

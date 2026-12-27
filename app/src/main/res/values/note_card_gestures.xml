@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="arrange_notes">Arrange notes</string>
+    <string name="arrange_notes_hint">Long-press and drag cards to rearrange them. Choose a sort order to return to automatic sorting.</string>
+    <string name="confirm_permanent_note_delete">Permanently delete this note? This cannot be undone.</string>
+</resources>

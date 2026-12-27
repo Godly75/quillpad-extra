@@ -1,6 +1,9 @@
 package org.qosp.notes.ui.settings
 
+import android.app.AlertDialog
 import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.CancellationException
 import android.view.View
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.widget.Toolbar
@@ -40,6 +43,52 @@ class SettingsFragment : BaseFragment(resId = R.layout.fragment_settings) {
     override val toolbarTitle: String
         get() = getString(R.string.nav_settings)
 
+    private var importDialog: AlertDialog? = null
+    private val keepArchiveLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && isAdded) {
+            AlertDialog.Builder(requireContext())
+                .setTitle(R.string.keep_import_title)
+                .setMessage(R.string.keep_import_confirm)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.keep_import_title) { _, _ ->
+                    val context = requireContext().applicationContext
+                    importDialog = AlertDialog.Builder(requireContext())
+                        .setMessage(R.string.keep_import_progress)
+                        .setCancelable(false)
+                        .show()
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        try {
+                            val result = model.importKeep(context, uri)
+                            importDialog?.dismiss()
+                            importDialog = null
+                            if (isAdded && view != null) {
+                                AlertDialog.Builder(requireContext())
+                                    .setTitle(R.string.keep_import_title)
+                                    .setMessage(getString(R.string.keep_import_result, result.imported, result.skipped, result.failed, result.missingAttachments))
+                                    .setPositiveButton(android.R.string.ok, null).show()
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            importDialog?.dismiss()
+                            importDialog = null
+                            if (isAdded && view != null) {
+                                AlertDialog.Builder(requireContext())
+                                    .setMessage(R.string.keep_import_failed)
+                                    .setPositiveButton(android.R.string.ok, null).show()
+                            }
+                        }
+                    }
+                }.show()
+        }
+    }
+
+    override fun onDestroyView() {
+        importDialog?.dismiss()
+        importDialog = null
+        super.onDestroyView()
+    }
+
     private val loadBackupLauncher = registerForActivityResult(RestoreNotesContract) { uri ->
         if (uri == null) return@registerForActivityResult
         (activity as MainActivity).restoreNotes(uri)
@@ -75,6 +124,9 @@ class SettingsFragment : BaseFragment(resId = R.layout.fragment_settings) {
         )
 
         binding.settingRestoreNotes.setOnClickListener { loadBackupLauncher.launch(null) }
+        binding.settingImportKeep.setOnClickListener {
+            keepArchiveLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+        }
 
         binding.settingBackupNotes.setOnClickListener {
             activityModel.notesToBackup = null

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="keep_import_title">Import Keep</string>
+    <string name="keep_import_summary">Import notes from a Takeout ZIP</string>
+    <string name="keep_import_confirm">Import notes, checklists, labels and available attachments from this ZIP? Trashed notes are skipped. Unchanged notes already imported from the same archive are skipped.</string>
+    <string name="keep_import_progress">Importing Keep notes…</string>
+    <string name="keep_import_result">Imported: %1$d\nSkipped: %2$d\nFailed notes: %3$d\nMissing attachments: %4$d</string>
+    <string name="keep_import_failed">Could not read the Keep archive. Choose a valid Takeout ZIP and try again.</string>
+</resources>

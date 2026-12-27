@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="task_markdown_editor">Markdown editor</string>
+    <string name="task_clear_format">Clear formatting</string>
+    <string name="task_edit_source">Edit Markdown</string>
+    <string name="task_preview_markdown">Preview</string>
+    <string name="task_move_completed_bottom">Move checked items to bottom</string>
+    <string name="task_auto_move_completed">Automatically move checked items (all lists)</string>
+</resources>

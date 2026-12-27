@@ -84,6 +84,7 @@ class TaskViewHolder(
                 }
             }
 
+            deleteTask.isVisible = !inPreview
             dragHandle.isVisible = !inPreview
             taskOptions.isVisible = !inPreview
 
@@ -96,6 +97,10 @@ class TaskViewHolder(
                 }
                 taskOptions.contentDescription = context.getString(R.string.task_options)
                 taskOptions.setOnClickListener { showOptions() }
+                deleteTask.setOnClickListener {
+                    val position = bindingAdapterPosition
+                    if (position != RecyclerView.NO_POSITION) listener.onDelete(position)
+                }
 
                 textView.setTextIsSelectable(false)
                 textView.setOnClickListener {
@@ -167,6 +172,7 @@ class TaskViewHolder(
             field = enabled
             with(binding) {
                 dragHandle.isVisible = enabled
+                deleteTask.isVisible = enabled
                 taskOptions.isVisible = enabled
                 if (!enabled) editText.clearFocus()
                 updateVisibility()
@@ -191,6 +197,8 @@ class TaskViewHolder(
             formats.add(0, 5, 0, R.string.action_insert_bold_text)
             formats.add(0, 6, 1, R.string.action_insert_italics)
             formats.add(0, 7, 2, R.string.action_insert_strikethrough)
+            formats.add(0, 10, 3, R.string.task_clear_format)
+            formats.add(0, 9, 4, R.string.task_markdown_editor)
             menu.add(0, 8, 4, R.string.task_delete)
             setOnMenuItemClickListener { item ->
                 val current = bindingAdapterPosition
@@ -202,6 +210,8 @@ class TaskViewHolder(
                     6 -> actions.onTaskFormatChanged(current, "_")
                     7 -> actions.onTaskFormatChanged(current, "~~")
                     8 -> actions.onDelete(current)
+                    9 -> actions.onTaskMarkdownEditor(current)
+                    10 -> actions.onTaskFormatChanged(current, "")
                     in 100 until 100 + org.qosp.notes.data.model.NoteColor.entries.size ->
                         actions.onTaskColorChanged(current, org.qosp.notes.data.model.NoteColor.entries[item.itemId - 100])
                     else -> return@setOnMenuItemClickListener false
