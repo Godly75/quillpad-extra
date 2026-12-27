@@ -1,27 +1,43 @@
 # Quillpad Extra
 
-Quillpad Extra is a free, open-source Android app for notes, checklists and everyday ideas. Built on Quillpad, it combines a familiar card-based notebook with tools for organizing tasks and keeping your notes under your control.
+A free, open-source Android notebook for notes, checklists and everyday ideas. Built on [Quillpad](https://github.com/quillpad/quillpad), Quillpad Extra adds flexible checklist editing, local capture tools and archive import.
 
-## What you can do
+## Features
 
-- **Organize checklists** with two levels of indentation, drag handles, inline checkboxes and configurable swipe actions.
-- **Format notes** with Markdown, per-item colors, and undo and redo controls.
-- **Capture ideas** with drawings, photo annotations, offline Dutch and English text recognition, and a home screen quick-capture widget.
-- **Find and revisit notes** using labels, color and type filters, reminders and local version history.
-- **Move your notes** with Markdown export for one, selected or all notes, and optional Nextcloud synchronization.
+- **Nested checklists** with two indentation levels, inline checkboxes, item colors, configurable swipe actions and undo/redo.
+- **Group dragging** with compact child bars while moving a parent and its items together.
+- **Markdown** formatting, numbered-list conversion and export for individual or multiple notes.
+- **Search and organization** with labels, color, reminder and note-type filters, plus local version history.
+- **Capture tools** for drawings, photo annotations and on-device text recognition.
+- **Home screen widgets** with pinned notes first, list or two-column layouts, and quick access to notes.
+- **Archive import** for notes, checklists, labels, colors, attachments and pinned or archived status. Previous imports can be updated from the same ZIP.
+- **Nextcloud sync** for notes and checklists, with Markdown storage for nested items.
 
-Numbered lists can be recognized as nested checklist items. Checklists are stored as Markdown when synchronized with Nextcloud.
+## Importing an archive
 
-## Getting started
+Open **Settings → Import Keep**, select the ZIP and choose **Update previous imports** to replace recognized imported fields. Local edits to those fields will be overwritten. Choose **Skip previous imports** to leave them unchanged.
 
-Install a test APK from the project's releases when one is available, or build the app from source. Test builds use a separate application ID so they can coexist with the original Quillpad.
-
-The [checklist guide](NESTED-CHECKLISTS.md) explains gestures and formatting. The [distribution notes](DISTRIBUTION.md) describe the current F-Droid preparation. An F-Droid listing has not been published.
+The importer restores nesting when the archive contains hierarchy data. Some exports omit it, so those items remain at the top level. Colors are mapped to the closest available app color. See the [archive import guide](KEEP-ARCHIVE-IMPORT.md) for limits and details.
 
 ## Build from source
 
-Install JDK 21 and Android SDK Platform 37. On Windows, run `gradlew.bat testDebugUnitTest assembleDebug`. See [phone test builds](PHONE-TEST-BUILDS.md) for smaller ARM test APKs.
+Install JDK 21 and Android SDK Platform 37. On Windows, run
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
+```
+
+For smaller ARM test APKs, see the [phone test build guide](PHONE-TEST-BUILDS.md). Test builds use a separate application ID and are intended for testing.
+
+## Documentation
+
+- [Checklist gestures and storage](NESTED-CHECKLISTS.md)
+- [Feature details](KEEP-FEATURES.md)
+- [Archive import](KEEP-ARCHIVE-IMPORT.md)
+- [Distribution and F-Droid preparation](DISTRIBUTION.md)
+
+An F-Droid listing has not yet been published.
 
 ## License and credits
 
-Quillpad Extra is a fork of [Quillpad](https://github.com/quillpad/quillpad), which builds on Quillnote. The project is distributed under the GNU General Public License version 3. See [LICENSE](LICENSE) and the upstream repository for original copyright notices and project history.
+Quillpad Extra is distributed under the GNU General Public License version 3. See [LICENSE](LICENSE). The original Quillpad and Quillnote credits and copyright notices are retained in the upstream project history.

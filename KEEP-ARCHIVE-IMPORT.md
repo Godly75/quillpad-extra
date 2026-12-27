@@ -1,14 +1,16 @@
 # Keep archive import
 
-Quillpad Extra can import a Keep archive ZIP locally. No account connection is required by the app.
+Quillpad Extra imports a user-selected ZIP locally. No account connection is required.
 
-## Export and import
+## Import
 
-1. Create a ZIP export of your notes using the source service's data export page.
-2. If the export is split into several ZIP files, import each file separately.
-3. In Quillpad Extra, open Settings and choose **Import Keep**.
-4. Select the ZIP and confirm the import. Review the result for failed notes or missing attachments.
+1. Open **Settings → Import Keep**.
+2. Select the ZIP. If the export is split into parts, import each part separately.
+3. Choose **Update previous imports** to replace recognized imported fields or **Skip previous imports** to leave them unchanged.
+4. Review the imported, updated, skipped and failed counts, along with missing attachments.
 
-Text, checklists, labels, dates, colors, pinned and archived status are imported where present. Available attachments are copied into app storage. Trashed notes are skipped. Colors are mapped to the closest available Quillpad color.
+Updating uses the original archive fingerprint and recorded note identity. Local edits to imported fields are overwritten. Unmatched or trashed notes are left alone. If an attachment is missing during an update, existing attachments are retained.
 
-Choose **Update previous imports** when selecting the same ZIP to replace source fields of recognized imports in place. Local edits to those fields are overwritten. Unmatched or trashed notes are left alone. If attachments are missing during an update, existing attachments are retained. The skip option leaves previous imports untouched.\n\nChecklist nesting is restored when the JSON contains child items or explicit indentation. Some exports omit this information, so those items remain at the top level. Colors are mapped to the closest available app color.\n\nThe importer accepts ZIP archives up to 1 GiB and individual attachments up to 100 MiB. Reminders and collaborators are not imported.
+Text, checklists, labels, dates, colors, pinned status and archived status are imported where present. Colors are mapped to the closest available app color. Checklist nesting is restored when the JSON contains child items or explicit indentation. Exports that omit this information leave those items at the top level.
+
+The importer accepts ZIP archives up to 1 GiB and individual attachments up to 100 MiB. Reminders and collaborators are not imported.
