@@ -1,0 +1,1 @@
+Add a toolbar search for matches within an open note, including checklist items.

@@ -249,6 +249,12 @@
 
 
     <!-- Search -->
+    <string name="find_in_note">Find in note</string>
+    <string name="find_in_note_hint">Find in note...</string>
+    <string name="find_previous">Previous match</string>
+    <string name="find_next">Next match</string>
+    <string name="find_close">Close search</string>
+    <string name="find_count">%1$d / %2$d</string>
     <string name="search_hint">Search…</string>
     <string name="action_search">Search</string>
     <string name="indicator_search_empty">Search results will be displayed here.</string>

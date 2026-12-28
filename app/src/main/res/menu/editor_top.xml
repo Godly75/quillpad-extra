@@ -4,6 +4,12 @@
         xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <item
+        android:id="@+id/action_find_in_note"
+        android:icon="@drawable/ic_search"
+        android:title="@string/find_in_note"
+        app:showAsAction="always"/>
+
+    <item
         android:id="@+id/action_undo"
         android:icon="@drawable/ic_undo"
         android:title="@string/editor_undo"

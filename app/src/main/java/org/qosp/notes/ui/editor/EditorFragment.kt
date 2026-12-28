@@ -94,6 +94,8 @@ import org.qosp.notes.ui.editor.dialog.InsertHyperlinkDialog
 import org.qosp.notes.ui.editor.dialog.InsertImageDialog
 import org.qosp.notes.ui.editor.dialog.InsertTableDialog
 import org.qosp.notes.ui.editor.history.EditHistory
+import org.qosp.notes.ui.editor.find.NoteFind
+import org.qosp.notes.ui.editor.find.NoteFindHighlight
 import org.qosp.notes.ui.tasks.TaskDragPolicy
 import org.qosp.notes.ui.tasks.TaskIndentGesture
 import org.qosp.notes.ui.tasks.TaskSwipeAction
@@ -153,6 +155,8 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
     private var isNoteDeleted: Boolean = false
     private var markwonTextWatcher: TextWatcher? = null
     private var editorViewClosing = false
+    private var findMatches: List<NoteFind.Match> = emptyList()
+    private var findIndex = -1
 
     @ColorInt
     private var backgroundColor: Int = Color.TRANSPARENT
@@ -539,6 +543,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
 
         setupAttachmentsRecycler()
         setupTasksRecycler()
+        setupNoteFind()
         observeData()
         setupEditTexts()
         setupMarkdown()
@@ -594,6 +599,10 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
 
     @Deprecated("Deprecated in Java")
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == R.id.action_find_in_note) {
+            openNoteFind()
+            return true
+        }
         data.note?.let { note ->
             when (item.itemId) {
                 R.id.action_undo -> undoOrRedo(false)
@@ -1276,6 +1285,9 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             }
 
             setupMenuItems(data.note, data.note.reminders.isNotEmpty())
+            if (findBar.isVisible) {
+                root.post { if (!editorViewClosing && findBar.isVisible) refreshNoteFind(false, false) }
+            }
 
             // Update notebook indicator
             notebookView.setCompoundDrawablesRelativeWithIntrinsicBounds(
@@ -1484,14 +1496,109 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
     override fun setupToolbar(): Unit = with(binding) {
         super.setupToolbar()
         val onBackPressedHandler = {
-            toolbar.setTitleTextColor(Color.TRANSPARENT)
-            notebookView.isVisible = false
-            closeEditor()
+            if (findBar.isVisible) {
+                closeNoteFind()
+            } else {
+                toolbar.setTitleTextColor(Color.TRANSPARENT)
+                notebookView.isVisible = false
+                closeEditor()
+            }
         }
 
         toolbar.setNavigationOnClickListener { onBackPressedHandler() }
         activity?.onBackPressedDispatcher?.addCallback(viewLifecycleOwner) {
             onBackPressedHandler()
+        }
+    }
+
+    private fun setupNoteFind() = with(binding) {
+        findQuery.doOnTextChanged { _, _, _, _ ->
+            if (findBar.isVisible && !editorViewClosing) refreshNoteFind(true, true)
+        }
+        findPrevious.setOnClickListener { stepNoteFind(-1) }
+        findNext.setOnClickListener { stepNoteFind(1) }
+        findClose.setOnClickListener { closeNoteFind() }
+        findQuery.setOnEditorActionListener { _, action, _ ->
+            if (action == EditorInfo.IME_ACTION_NEXT || action == EditorInfo.IME_ACTION_DONE) {
+                stepNoteFind(1)
+                true
+            } else false
+        }
+    }
+
+    private fun openNoteFind() = with(binding) {
+        if (!findBar.isVisible) {
+            findBar.isVisible = true
+            if (isList) tasksAdapter.setFindExpanded(true, groupsCollapsed)
+            refreshNoteFind(true, false)
+        }
+        findQuery.requestFocusAndKeyboard()
+    }
+
+    private fun closeNoteFind() = with(binding) {
+        findBar.isVisible = false
+        findQuery.hideKeyboard()
+        findQuery.text?.clear()
+        findQuery.clearFocus()
+        findMatches = emptyList()
+        findIndex = -1
+        listOf(editTextTitle, textViewTitlePreview, editTextContent, textViewContentPreview).forEach {
+            NoteFindHighlight.apply(it, "")
+        }
+        tasksAdapter.setFind("", -1, -1)
+        tasksAdapter.setFindExpanded(false, groupsCollapsed)
+    }
+
+    private fun refreshNoteFind(reset: Boolean, move: Boolean) = with(binding) {
+        if (!findBar.isVisible) return@with
+        val query = findQuery.text.toString().trim()
+        val title = editTextTitle.text.toString()
+        val body = if (isList) "" else if (model.inEditMode) editTextContent.text.toString()
+            else textViewContentPreview.text.toString()
+        findMatches = NoteFind.matches(query, title, body, if (isList) tasksAdapter.tasks.map { it.content } else emptyList())
+        findIndex = if (findMatches.isEmpty()) -1 else if (reset) 0 else findIndex.coerceIn(0, findMatches.lastIndex)
+        val match = findMatches.getOrNull(findIndex)
+        findCount.text = getString(R.string.find_count, findIndex + 1, findMatches.size)
+        findPrevious.isEnabled = findMatches.isNotEmpty()
+        findNext.isEnabled = findMatches.isNotEmpty()
+        val titleOccurrence = if (match?.field == NoteFind.Field.TITLE) match.occurrence else -1
+        val bodyOccurrence = if (match?.field == NoteFind.Field.BODY) match.occurrence else -1
+        NoteFindHighlight.apply(editTextTitle, query, titleOccurrence)
+        NoteFindHighlight.apply(textViewTitlePreview, if (title.isBlank()) "" else query, titleOccurrence)
+        NoteFindHighlight.apply(editTextContent, query, bodyOccurrence)
+        NoteFindHighlight.apply(textViewContentPreview, query, bodyOccurrence)
+        tasksAdapter.setFind(query, if (match?.field == NoteFind.Field.TASK) match.taskIndex else -1,
+            if (match?.field == NoteFind.Field.TASK) match.occurrence else -1)
+        if (move && match != null) scrollToNoteFind(match)
+    }
+
+    private fun stepNoteFind(direction: Int) {
+        if (findMatches.isEmpty()) return
+        findIndex = (findIndex + direction + findMatches.size) % findMatches.size
+        refreshNoteFind(false, true)
+    }
+
+    private fun scrollToNoteFind(match: NoteFind.Match) {
+        val scroll = binding.scrollView
+        scroll.post {
+            if (editorViewClosing || view == null || !binding.findBar.isVisible || findMatches.getOrNull(findIndex) != match) return@post
+            val target = when (match.field) {
+                NoteFind.Field.TITLE -> if (model.inEditMode) binding.editTextTitle else binding.textViewTitlePreview
+                NoteFind.Field.BODY -> if (model.inEditMode) binding.editTextContent else binding.textViewContentPreview
+                NoteFind.Field.TASK -> {
+                    val position = tasksAdapter.adapterPositionForTask(match.taskIndex)
+                    (binding.recyclerTasks.findViewHolderForAdapterPosition(position) as? TaskViewHolder)?.findTextView()
+                }
+            } ?: return@post
+            val location = IntArray(2)
+            val viewport = IntArray(2)
+            target.getLocationInWindow(location)
+            scroll.getLocationInWindow(viewport)
+            val range = NoteFind.ranges(target.text.toString(), binding.findQuery.text.toString().trim()).getOrNull(match.occurrence)
+            val layout = target.layout
+            val lineTop = if (range != null && layout != null && range.start <= target.length())
+                layout.getLineTop(layout.getLineForOffset(range.start)) + target.totalPaddingTop - target.scrollY else 0
+            scroll.smoothScrollTo(0, (scroll.scrollY + location[1] - viewport[1] + lineTop - scroll.height / 3).coerceAtLeast(0))
         }
     }
 

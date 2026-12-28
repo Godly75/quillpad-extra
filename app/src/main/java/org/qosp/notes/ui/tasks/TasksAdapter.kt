@@ -27,6 +27,10 @@ class TasksAdapter(
     private var completedExpanded = false
     private var groupVisibility = TaskGroupVisibility()
     private var rows: List<TaskDisplayRow> = emptyList()
+    private var findQuery = ""
+    private var findTaskIndex = -1
+    private var findOccurrence = -1
+    private var savedCompletedExpanded: Boolean? = null
     var tasks: MutableList<NoteTask> = mutableListOf()
 
     var markdownEnabled = true
@@ -93,6 +97,7 @@ class TasksAdapter(
             is TaskDisplayRow.Item -> (holder as TaskViewHolder).apply {
                 bind(row.task, markdownEnabled, row.compactDepths, row.hiddenInCompactGroup)
                 isEnabled = editingEnabled
+                applyFind(findQuery, if (row.index == findTaskIndex) findOccurrence else -1)
             }
             is TaskDisplayRow.Completed -> (holder as CompletedHeaderHolder).apply {
                 val count = itemView.resources.getQuantityString(R.plurals.task_completed_count, row.count, row.count)
@@ -103,6 +108,39 @@ class TasksAdapter(
                 }
             }
         }
+    }
+
+    fun setFind(query: String, taskIndex: Int, occurrence: Int) {
+        if (findQuery == query && findTaskIndex == taskIndex && findOccurrence == occurrence) return
+        findQuery = query
+        findTaskIndex = taskIndex
+        findOccurrence = occurrence
+        if (itemCount > 0) notifyItemRangeChanged(0, itemCount, FIND_PAYLOAD)
+    }
+
+    fun setFindExpanded(enabled: Boolean, collapsed: Boolean) {
+        if (enabled && savedCompletedExpanded == null) {
+            savedCompletedExpanded = completedExpanded
+            completedExpanded = true
+            setGroupsCollapsed(false)
+            refreshRows()
+        } else if (!enabled && savedCompletedExpanded != null) {
+            completedExpanded = savedCompletedExpanded ?: false
+            savedCompletedExpanded = null
+            setGroupsCollapsed(collapsed)
+            refreshRows()
+        }
+    }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
+        if (FIND_PAYLOAD in payloads && holder is TaskViewHolder) {
+            val row = rows.getOrNull(position) as? TaskDisplayRow.Item ?: return
+            holder.applyFind(findQuery, if (row.index == findTaskIndex) findOccurrence else -1)
+        } else super.onBindViewHolder(holder, position, payloads)
+    }
+
+    private companion object {
+        val FIND_PAYLOAD = Any()
     }
 
     fun moveItem(fromPos: Int, toPos: Int) {

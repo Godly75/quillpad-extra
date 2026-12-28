@@ -299,6 +299,14 @@ class TaskViewHolder(
         private val markdownExecutor = Executors.newSingleThreadExecutor()
     }
 
+    fun applyFind(query: String, activeOccurrence: Int) {
+        org.qosp.notes.ui.editor.find.NoteFindHighlight.apply(binding.textView, query, activeOccurrence)
+        org.qosp.notes.ui.editor.find.NoteFindHighlight.apply(binding.editText, query, activeOccurrence)
+    }
+
+    fun findTextView(): android.widget.TextView =
+        if (binding.editText.isVisible) binding.editText else binding.textView
+
     fun requestFocus() = beginEditing()
 
     fun dismissOptions() {
