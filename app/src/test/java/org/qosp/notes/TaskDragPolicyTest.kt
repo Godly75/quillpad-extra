@@ -21,6 +21,12 @@ class TaskDragPolicyTest {
         assertEquals(0f, step(900f, 0L), 0.001f)
     }
 
+    @Test fun handlesClippedAndEmptyViewports() {
+        assertEquals(-8f, TaskDragPolicy.edgeScrollStep(50f, 50f, 450f, 80f, 500f, 16L), 0.001f)
+        assertEquals(8f, TaskDragPolicy.edgeScrollStep(450f, 50f, 450f, 80f, 500f, 16L), 0.001f)
+        assertEquals(0f, TaskDragPolicy.edgeScrollStep(200f, 300f, 300f, 80f, 500f, 16L), 0.001f)
+    }
+
     @Test fun keepsDraggedRowUnderPointerWhenViewportMoves() {
         assertEquals(30f, TaskDragPolicy.dragTranslation(300f, 320f, 350f, 300f), 0.001f)
         assertEquals(130f, TaskDragPolicy.dragTranslation(300f, 320f, 350f, 200f), 0.001f)

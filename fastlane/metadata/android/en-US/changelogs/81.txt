@@ -1,0 +1,1 @@
+Restore editor edge scrolling while dragging checklist items at every nesting level.

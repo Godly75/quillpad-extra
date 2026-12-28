@@ -8,7 +8,7 @@ Checklist notes support two levels of nested items.
 - Use the item options button to indent, outdent, change color, format Markdown or delete.
 - Converting text to a checklist recognizes numbered markers such as `1.`, `1.1.` and `1.1.1.`, including indentation with spaces or tabs. Numbered items entered in a checklist are recognized when editing ends.
 - Markdown formatting follows the note's Markdown setting. Tap an item to edit it. The top toolbar provides undo and redo for checklist changes.
-- Drag the separate handle vertically to move an item or its entire subtree. While dragging a top-level item, nested rows temporarily collapse into small bars and return after release. Groups move one neighboring row at a time after crossing its midpoint. Hold the dragged group near the top or bottom of the visible screen to scroll in that direction while keeping the group under your finger.
+- Drag the separate handle vertically to move an item or its entire subtree. While dragging a top-level item, nested rows temporarily collapse into small bars and return after release. Groups move one neighboring row at a time after crossing its midpoint. Hold any dragged item or group near the top or bottom of the visible screen to scroll in that direction while keeping it under your finger.
 - Swipe left to run the action selected in Settings > Left swipe action. The default outdents nested items and opens options for top-level items.
 - Available left-swipe actions include showing options, toggling completion, outdenting, choosing a color, moving a block up, deleting and disabling the gesture.
 - Long-press an item's options button to collapse or expand all nested groups. Collapsed groups use the same compact bars shown during dragging. A tap still opens the item menu.

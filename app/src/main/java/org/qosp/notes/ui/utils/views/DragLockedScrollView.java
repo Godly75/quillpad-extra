@@ -17,6 +17,7 @@ public class DragLockedScrollView extends NestedScrollView {
     private DragPointerListener dragPointerListener;
     private Integer lockedY;
     private int[] originalPadding;
+    private int dragExtraPadding;
     private int originalFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS;
 
     public DragLockedScrollView(Context context) { super(context); }
@@ -41,13 +42,22 @@ public class DragLockedScrollView extends NestedScrollView {
         return super.dispatchTouchEvent(event);
     }
 
+    /** Visible viewport in screen coordinates, matching MotionEvent.getRawY(). */
+    public void getDragViewportOnScreen(Rect result) {
+        int[] location = new int[2];
+        getLocationOnScreen(location);
+        result.set(location[0], location[1], location[0] + getWidth(), location[1] + getHeight());
+        Rect window = new Rect();
+        getWindowVisibleDisplayFrame(window);
+        if (!result.intersect(window)) result.setEmpty();
+    }
+
     /** Scroll only on behalf of the drag, keeping focus-driven scrolling locked. */
     public int scrollForDrag(int delta) {
         if (lockedY == null || delta == 0) return 0;
         View child = getChildAt(0);
         if (child == null) return 0;
-        int temporaryPadding = originalPadding == null ? 0 : getHeight();
-        int maxY = Math.max(0, child.getHeight() - temporaryPadding
+        int maxY = Math.max(0, child.getHeight() - dragExtraPadding
             - getHeight() + getPaddingTop() + getPaddingBottom());
         int before = getScrollY();
         int target = Math.max(0, Math.min(maxY, before + delta));
@@ -70,8 +80,9 @@ public class DragLockedScrollView extends NestedScrollView {
         if (child != null) {
             originalPadding = new int[] { child.getPaddingLeft(), child.getPaddingTop(),
                 child.getPaddingRight(), child.getPaddingBottom() };
+            dragExtraPadding = getHeight();
             child.setPadding(child.getPaddingLeft(), child.getPaddingTop(), child.getPaddingRight(),
-                child.getPaddingBottom() + getHeight());
+                child.getPaddingBottom() + dragExtraPadding);
         }
         return location[1];
     }
@@ -95,6 +106,7 @@ public class DragLockedScrollView extends NestedScrollView {
             child.setPadding(originalPadding[0], originalPadding[1], originalPadding[2], originalPadding[3]);
         }
         originalPadding = null;
+        dragExtraPadding = 0;
         setDragPointerListener(null);
         lockedY = null;
         setDescendantFocusability(originalFocusability);

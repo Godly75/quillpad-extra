@@ -67,6 +67,20 @@ class TasksAdapter(
         return null
     }
 
+    /** Skip the dragged item's descendants when choosing the next drop target. */
+    fun adjacentDragTaskPosition(position: Int, direction: Int): Int? {
+        val selected = rows.getOrNull(position) as? TaskDisplayRow.Item ?: return null
+        var next = position + direction
+        while (next in rows.indices) {
+            val row = rows[next] as? TaskDisplayRow.Item
+            if (row != null && !row.hiddenInCompactGroup && (direction < 0 || row.task.depth <= selected.task.depth)) {
+                return next
+            }
+            next += direction
+        }
+        return null
+    }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         if (viewType == 1) {
             val context = parent.context
