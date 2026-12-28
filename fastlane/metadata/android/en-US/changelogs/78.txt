@@ -1,0 +1,1 @@
+Fix closing the note editor and return directly opened notes to the notes list.

@@ -46,6 +46,7 @@ import androidx.core.widget.doOnTextChanged
 import androidx.fragment.app.clearFragmentResult
 import androidx.fragment.app.setFragmentResultListener
 import androidx.lifecycle.lifecycleScope
+import androidx.navigation.NavOptions
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -151,7 +152,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
     private var contentHasFocus: Boolean = false
     private var isNoteDeleted: Boolean = false
     private var markwonTextWatcher: TextWatcher? = null
-    private var onBackPressHandled: Boolean = false
+    private var editorViewClosing = false
 
     @ColorInt
     private var backgroundColor: Int = Color.TRANSPARENT
@@ -452,10 +453,11 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
         }
 
         override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+            val scroll = view?.findViewById<org.qosp.notes.ui.utils.views.DragLockedScrollView>(R.id.scroll_view)
             if (draggingGroup) {
                 groupPointerActive = false
-                binding.scrollView.removeCallbacks(groupDragFrame)
-                binding.scrollView.setDragPointerListener(null)
+                scroll?.removeCallbacks(groupDragFrame)
+                scroll?.setDragPointerListener(null)
             }
             val locationBeforeClear = IntArray(2)
             viewHolder.itemView.getLocationInWindow(locationBeforeClear)
@@ -463,8 +465,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             (viewHolder as? TaskViewHolder)?.let {
                 if (it.isBeingMoved) it.isBeingMoved = false
             }
-            if (draggingGroup) {
-                val scroll = binding.scrollView
+            if (draggingGroup && !editorViewClosing && scroll != null) {
                 val desiredY = locationBeforeClear[1]
                 val taskId = dragGroupId
                 val session = dragSession
@@ -491,7 +492,8 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                 dragGroupId = null
             }
             draggingGroup = false
-            dragBefore?.let { recordTaskChange(it) }
+            dragGroupId = null
+            if (!editorViewClosing) dragBefore?.let { recordTaskChange(it) }
             dragBefore = null
             model.updateTaskList(tasksAdapter.tasks)
         }
@@ -518,6 +520,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        editorViewClosing = false
         super.onViewCreated(view, savedInstanceState)
 
         data = Data()
@@ -736,14 +739,18 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
     }
 
     override fun onDestroyView() {
+        editorViewClosing = true
         groupPointerActive = false
-        binding.scrollView.removeCallbacks(groupDragFrame)
-        binding.scrollView.setDragPointerListener(null)
+        val root = view
+        val scroll = root?.findViewById<org.qosp.notes.ui.utils.views.DragLockedScrollView>(R.id.scroll_view)
+        val recycler = root?.findViewById<RecyclerView>(R.id.recycler_tasks)
+        scroll?.removeCallbacks(groupDragFrame)
+        scroll?.setDragPointerListener(null)
         if (groupAnimator != null) {
-            binding.recyclerTasks.itemAnimator = groupAnimator
+            recycler?.itemAnimator = groupAnimator
             groupAnimator = null
         }
-        binding.scrollView.unlockDrag()
+        scroll?.unlockDrag()
         // Dismiss the snackbar which is shown for deleted notes
         snackbar?.dismiss()
         itemTouchHelper.attachToRecyclerView(null)
@@ -1161,7 +1168,8 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
     private fun observeData() = with(binding) {
         model.data.collect(viewLifecycleOwner) { data ->
             if (data.note == null && data.isInitialized) {
-                return@collect run { findNavController().navigateUp() }
+                closeEditor()
+                return@collect
             }
 
             if (!data.isInitialized || data.note == null) return@collect
@@ -1476,26 +1484,30 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
     override fun setupToolbar(): Unit = with(binding) {
         super.setupToolbar()
         val onBackPressedHandler = {
-            if (findNavController().navigateUp()) {
-                // This is needed because "Notes" label briefly appears
-                // during the shared element transition when returning.
-                // Todo: Needs a better fix
-                toolbar.setTitleTextColor(Color.TRANSPARENT)
-
-                // This is needed because the view jumps around
-                // during the shared element transition when returning.
-                // Todo: Needs a better fix
-                notebookView.isVisible = false
-            }
+            toolbar.setTitleTextColor(Color.TRANSPARENT)
+            notebookView.isVisible = false
+            closeEditor()
         }
 
         toolbar.setNavigationOnClickListener { onBackPressedHandler() }
         activity?.onBackPressedDispatcher?.addCallback(viewLifecycleOwner) {
-            if (!onBackPressHandled) {
-                onBackPressedHandler()
-                onBackPressHandled = true
-            }
+            onBackPressedHandler()
         }
+    }
+
+    /** Return to the previous screen, or the notes list for a directly opened editor. */
+    private fun closeEditor() {
+        if (!isAdded || view == null || editorViewClosing) return
+        val nav = findNavController()
+        if (nav.currentDestination?.id != R.id.fragment_editor) return
+        if (nav.previousBackStackEntry != null && nav.popBackStack()) return
+        nav.navigate(
+            R.id.fragment_main, null,
+            NavOptions.Builder()
+                .setPopUpTo(R.id.fragment_editor, true)
+                .setLaunchSingleTop(true)
+                .build()
+        )
     }
 
     private fun addTask(position: Int = 0) {
@@ -1650,6 +1662,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
     }
 
     private fun updateUndoRedoMenu() {
+        if (editorViewClosing) return
         val menu = mainMenu ?: return
         val editing = model.inEditMode && !isNoteDeleted
         val titleFocused = binding.editTextTitle.hasFocus()
