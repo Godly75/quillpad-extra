@@ -5,7 +5,7 @@ import org.junit.Test
 import org.qosp.notes.data.model.NoteTask
 import org.qosp.notes.ui.tasks.TaskDisplayRow
 import org.qosp.notes.ui.tasks.TaskDisplayRows
-import org.qosp.notes.ui.tasks.TaskIndentPolicy
+import org.qosp.notes.ui.tasks.TaskSwipePolicy
 
 class TaskDisplayRowsTest {
     private val tasks = listOf(
@@ -36,11 +36,11 @@ class TaskDisplayRowsTest {
     }
 
     @Test fun indentStopsAndActivatesAtQuarterWidth() {
-        assertEquals(100f, TaskIndentPolicy.offset(250f, 400), 0.01f)
-        assertEquals(0f, TaskIndentPolicy.offset(-10f, 400), 0.01f)
-        assertFalse(TaskIndentPolicy.reached(99f, 400))
-        assertTrue(TaskIndentPolicy.reached(100f, 400))
-        assertFalse(TaskIndentPolicy.reached(100f, 0))
+        assertEquals(100f, TaskSwipePolicy.offset(250f, 400), 0.01f)
+        assertEquals(0f, TaskSwipePolicy.offset(-10f, 400), 0.01f)
+        assertFalse(TaskSwipePolicy.reached(99f, 400))
+        assertTrue(TaskSwipePolicy.reached(100f, 400))
+        assertFalse(TaskSwipePolicy.reached(100f, 0))
     }
 
     @Test fun compactDragKeepsGroupsTogetherAndRestoresRows() {
@@ -51,9 +51,11 @@ class TaskDisplayRowsTest {
         )
         val compact = TaskDisplayRows.build(grouped, true, false, compactGroups = true)
             .filterIsInstance<TaskDisplayRow.Item>()
-        assertEquals(listOf(0, 3, 5), compact.map { it.index })
+        assertEquals(listOf(0, 1, 2, 3, 4, 5), compact.map { it.index })
+        assertEquals(listOf(0, 3, 5), compact.filterNot { it.hiddenForDrag }.map { it.index })
         assertEquals(listOf(1, 2), compact[0].compactDepths)
-        assertEquals(listOf(1), compact[1].compactDepths)
+        assertEquals(listOf(1), compact[3].compactDepths)
+        assertEquals(listOf(1, 2, 4), compact.filter { it.hiddenForDrag }.map { it.index })
         assertEquals(6, TaskDisplayRows.build(grouped, true, false).size)
     }
 }

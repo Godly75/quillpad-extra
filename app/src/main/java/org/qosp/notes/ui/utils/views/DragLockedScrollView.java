@@ -42,7 +42,9 @@ public class DragLockedScrollView extends NestedScrollView {
         if (lockedY == null || anchor == null || !anchor.isAttachedToWindow()) return;
         int[] location = new int[2];
         anchor.getLocationInWindow(location);
-        int target = Math.max(0, getScrollY() + location[1] - desiredY);
+        // The drag helper translates the selected view while the layout settles.
+        int layoutY = location[1] - Math.round(anchor.getTranslationY());
+        int target = Math.max(0, getScrollY() + layoutY - desiredY);
         lockedY = target;
         super.scrollTo(getScrollX(), target);
         lockedY = getScrollY();

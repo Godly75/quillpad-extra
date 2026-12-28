@@ -6,11 +6,14 @@ import kotlin.math.abs
 internal object TaskDragPolicy {
     data class Target(val position: Int, val center: Float)
 
-    fun targetPosition(selected: Int, center: Float, targets: List<Target>, margin: Float): Int? {
+    fun targetPosition(
+        selected: Int, center: Float, targets: List<Target>, margin: Float,
+        previous: Int? = selected - 1, next: Int? = selected + 1,
+    ): Int? {
         return targets.filter {
             when (it.position) {
-                selected + 1 -> center >= it.center + margin
-                selected - 1 -> center <= it.center - margin
+                next -> center >= it.center + margin
+                previous -> center <= it.center - margin
                 else -> false
             }
         }.minByOrNull { abs(center - it.center) }?.position

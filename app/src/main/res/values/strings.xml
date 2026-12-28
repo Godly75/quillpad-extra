@@ -49,6 +49,8 @@
     <string name="preferences_layout_mode">Layout mode</string>
     <string name="preferences_layout_mode_grid">Grid</string>
     <string name="preferences_layout_mode_list">List</string>
+    <string name="preferences_layout_mode_summary">Title and first sentence</string>
+    <string name="select_note_for_management">Select note: %1$s</string>
 
     <string name="preferences_sort_method">Sort by</string>
     <string name="preferences_sort_method_title_asc">Title (ascending)</string>

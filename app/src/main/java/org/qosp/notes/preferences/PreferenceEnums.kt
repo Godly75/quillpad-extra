@@ -11,6 +11,7 @@ import kotlin.time.Duration.Companion.days
 enum class LayoutMode(override val nameResource: Int) : HasNameResource, EnumPreference by key("layout_mode") {
     GRID(R.string.preferences_layout_mode_grid) { override val isDefault = true },
     LIST(R.string.preferences_layout_mode_list),
+    SUMMARY(R.string.preferences_layout_mode_summary),
 }
 
 enum class ThemeMode(override val nameResource: Int, val mode: Int) : HasNameResource, EnumPreference by key("theme_mode") {

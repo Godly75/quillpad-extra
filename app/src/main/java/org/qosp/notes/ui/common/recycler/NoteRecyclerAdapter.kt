@@ -11,11 +11,18 @@ import org.qosp.notes.databinding.LayoutNoteBinding
 class NoteRecyclerAdapter(
     var listener: NoteRecyclerListener?,
     private val markwon: Markwon,
+    private val summarySelectionEnabled: Boolean = true,
 ) : ExtendedListAdapter<Note, NoteViewHolder>(DiffCallback()) {
 
     private var allItems = listOf<Note>()
     private var visibleItems = listOf<Note>()
     var searchMode: Boolean = false
+    var summaryMode: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            if (itemCount > 0) notifyItemRangeChanged(0, itemCount)
+        }
 
     private val tasksViewPool = RecyclerView.RecycledViewPool()
     private val attachmentsViewPool = RecyclerView.RecycledViewPool()
@@ -38,6 +45,7 @@ class NoteRecyclerAdapter(
             context = parent.context,
             searchMode = searchMode,
             markwon = markwon,
+            onSummarySelect = if (summarySelectionEnabled) ::toggleSelectionForItem else null,
             tasksViewPool = tasksViewPool,
             attachmentsViewPool = attachmentsViewPool,
         )
@@ -54,14 +62,15 @@ class NoteRecyclerAdapter(
         if (combinedPayloads.isEmpty()) {
             super.onBindViewHolder(holder, position, payloads)
         } else {
-            holder.runPayloads(note, combinedPayloads)
+            if (summaryMode) holder.bind(note, summaryMode = true)
+            else holder.runPayloads(note, combinedPayloads)
         }
     }
 
     override fun onBindViewHolder(holder: NoteViewHolder, position: Int) {
         super.onBindViewHolder(holder, position)
         val note: Note = getItem(position)
-        holder.bind(note)
+        holder.bind(note, summaryMode)
     }
 
     override fun getItemId(position: Int) = getItem(position).id

@@ -152,6 +152,7 @@ abstract class AbstractNotesFragment(@LayoutRes resId: Int) : BaseFragment(resId
         recyclerAdapter = NoteRecyclerAdapter(
             listener = listener,
             markwon = markwon,
+            summarySelectionEnabled = isSelectionEnabled,
         ).apply {
             stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY
             showHiddenNotes = this@AbstractNotesFragment.showHiddenNotes
@@ -277,12 +278,15 @@ abstract class AbstractNotesFragment(@LayoutRes resId: Int) : BaseFragment(resId
         this.data = data
 
         // Submit the list to the adapter
+        recyclerAdapter.summaryMode = data.layoutMode == LayoutMode.SUMMARY
         onNotesChanged(data.notes)
 
         // Update recycler layout and note order
-        recyclerView.layoutManager = when (data.layoutMode) {
-            LayoutMode.LIST -> LinearLayoutManager(requireContext())
-            LayoutMode.GRID -> StaggeredGridLayoutManager(2, StaggeredGridLayoutManager.VERTICAL)
+        when (data.layoutMode) {
+            LayoutMode.LIST, LayoutMode.SUMMARY -> if (recyclerView.layoutManager !is LinearLayoutManager)
+                recyclerView.layoutManager = LinearLayoutManager(requireContext())
+            LayoutMode.GRID -> if (recyclerView.layoutManager !is StaggeredGridLayoutManager)
+                recyclerView.layoutManager = StaggeredGridLayoutManager(2, StaggeredGridLayoutManager.VERTICAL)
         }
         onLayoutModeChanged()
         onSortMethodChanged()
@@ -363,12 +367,20 @@ abstract class AbstractNotesFragment(@LayoutRes resId: Int) : BaseFragment(resId
                 R.id.action_unarchive -> activityModel.unarchiveNotes(*selectedNotes)
                 R.id.action_restore_selected -> activityModel.restoreNotes(*selectedNotes)
                 R.id.action_delete_selected -> {
-                    activityModel.deleteNotes(*selectedNotes)
-                    lifecycleScope.launch {
-                        if (data.noteDeletionTimeInDays == 0L) {
-                            sendMessage(getString(R.string.indicator_deleted_notes_permanently))
-                        } else {
-                            sendMessage(getString(R.string.indicator_moved_notes_to_bin))
+                    if (data.noteDeletionTimeInDays == 0L) {
+                        clearSelectionAfterAction = false
+                        androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                            .setMessage(R.string.confirm_permanent_note_delete)
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .setPositiveButton(R.string.action_delete) { _, _ ->
+                                activityModel.deleteNotes(*selectedNotes)
+                                clearSelection()
+                                sendMessage(getString(R.string.indicator_deleted_notes_permanently))
+                            }.show()
+                    } else {
+                        activityModel.deleteNotes(*selectedNotes)
+                        showNoteUndo(getString(R.string.indicator_moved_notes_to_bin)) {
+                            activityModel.restoreNotes(*selectedNotes)
                         }
                     }
                 }
@@ -422,11 +434,14 @@ abstract class AbstractNotesFragment(@LayoutRes resId: Int) : BaseFragment(resId
         recyclerAdapter.selectAll()
     }
 
-    protected fun toggleLayoutMode() {
-        when (data.layoutMode) {
-            LayoutMode.LIST -> activityModel.setLayoutMode(LayoutMode.GRID)
-            LayoutMode.GRID -> activityModel.setLayoutMode(LayoutMode.LIST)
-        }
+    protected fun showLayoutModeChooser() {
+        val modes = LayoutMode.entries
+        androidx.appcompat.app.AlertDialog.Builder(requireContext())
+            .setTitle(R.string.preferences_layout_mode)
+            .setSingleChoiceItems(modes.map { getString(it.nameResource) }.toTypedArray(), modes.indexOf(data.layoutMode)) { dialog, index ->
+                activityModel.setLayoutMode(modes[index])
+                dialog.dismiss()
+            }.show()
     }
 
     protected fun toggleHiddenNotes() {

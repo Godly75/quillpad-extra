@@ -4,7 +4,7 @@ Checklist notes support two levels of nested items.
 
 ## Editing
 
-- Swipe right one quarter of the row width to indent an item by one level.
+- Swipe right one quarter of the row width to indent a top-level item or outdent an already indented item. Use the item menu to add a second indentation level.
 - Use the item options button to indent, outdent, change color, format Markdown or delete.
 - Converting text to a checklist recognizes numbered markers such as `1.`, `1.1.` and `1.1.1.`, including indentation with spaces or tabs. Numbered items entered in a checklist are recognized when editing ends.
 - Markdown formatting follows the note's Markdown setting. Tap an item to edit it. The top toolbar provides undo and redo for checklist changes.

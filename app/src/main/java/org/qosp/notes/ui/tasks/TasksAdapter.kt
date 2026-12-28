@@ -53,6 +53,16 @@ class TasksAdapter(
     fun adapterPositionForTask(index: Int): Int =
         rows.indexOfFirst { it is TaskDisplayRow.Item && it.index == index }
 
+    fun adjacentVisibleTaskPosition(position: Int, direction: Int): Int? {
+        var next = position + direction
+        while (next in rows.indices) {
+            val row = rows[next]
+            if (row is TaskDisplayRow.Item && !row.hiddenForDrag) return next
+            next += direction
+        }
+        return null
+    }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         if (viewType == 1) {
             val context = parent.context
@@ -81,7 +91,7 @@ class TasksAdapter(
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val row = rows[position]) {
             is TaskDisplayRow.Item -> (holder as TaskViewHolder).apply {
-                bind(row.task, markdownEnabled, row.compactDepths)
+                bind(row.task, markdownEnabled, row.compactDepths, row.hiddenForDrag)
                 isEnabled = editingEnabled
             }
             is TaskDisplayRow.Completed -> (holder as CompletedHeaderHolder).apply {
@@ -130,6 +140,16 @@ class TasksAdapter(
         fontSize = fs
     }
 
+    override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
+        (holder as? TaskViewHolder)?.dismissOptions()
+        super.onViewRecycled(holder)
+    }
+
+    override fun onViewDetachedFromWindow(holder: RecyclerView.ViewHolder) {
+        (holder as? TaskViewHolder)?.dismissOptions()
+        super.onViewDetachedFromWindow(holder)
+    }
+
     private class CompletedHeaderHolder(val text: TextView) : RecyclerView.ViewHolder(text)
 
     private class RowDiff(val old: List<TaskDisplayRow>, val new: List<TaskDisplayRow>) : DiffUtil.Callback() {
@@ -147,7 +167,7 @@ class TasksAdapter(
         override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
             val a = old[oldItemPosition]
             val b = new[newItemPosition]
-            return if (a is TaskDisplayRow.Item && b is TaskDisplayRow.Item) a.task == b.task && a.compactDepths == b.compactDepths else a == b
+            return if (a is TaskDisplayRow.Item && b is TaskDisplayRow.Item) a.task == b.task && a.compactDepths == b.compactDepths && a.hiddenForDrag == b.hiddenForDrag else a == b
         }
     }
 }

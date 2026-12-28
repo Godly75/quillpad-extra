@@ -47,6 +47,7 @@ class TaskViewHolder(
     private var isChecked: Boolean = false
     private var taskDepth: Int = 0
     private var boundTaskId: Long? = null
+    private var optionsPopup: PopupMenu? = null
     private var markdownEnabled = false
     private var markdownWatcher: MarkwonEditorTextWatcher? = null
     private var taskColor = org.qosp.notes.data.model.NoteColor.Default
@@ -181,9 +182,13 @@ class TaskViewHolder(
 
     fun showOptions() {
         val actions = listener ?: return
+        if (!binding.taskOptions.isAttachedToWindow || !binding.taskOptions.isShown) return
         val position = taskPosition()
         if (position == RecyclerView.NO_POSITION) return
+        optionsPopup?.dismiss()
         PopupMenu(context, binding.taskOptions).apply {
+            optionsPopup = this
+            setOnDismissListener { optionsPopup = null }
             menu.add(0, 1, 0, R.string.task_indent).isEnabled = actions.canIndent(position)
             menu.add(0, 2, 1, R.string.task_outdent).isEnabled = taskDepth > 0
             val colors = menu.addSubMenu(0, 3, 2, R.string.task_color)
@@ -287,7 +292,26 @@ class TaskViewHolder(
 
     fun requestFocus() = beginEditing()
 
-    fun bind(task: NoteTask, markdownEnabled: Boolean, compactDepths: List<Int> = emptyList()) {
+    fun dismissOptions() {
+        optionsPopup?.dismiss()
+        optionsPopup = null
+    }
+
+    fun bind(
+        task: NoteTask, markdownEnabled: Boolean, compactDepths: List<Int> = emptyList(),
+        hiddenForDrag: Boolean = false,
+    ) {
+        val params = itemView.layoutParams
+        val height = if (hiddenForDrag) 0 else android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        if (params != null && params.height != height) {
+            params.height = height
+            itemView.layoutParams = params
+        }
+        itemView.visibility = if (hiddenForDrag) android.view.View.INVISIBLE else android.view.View.VISIBLE
+        itemView.importantForAccessibility = if (hiddenForDrag)
+            android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            else android.view.View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        if (hiddenForDrag) dismissOptions()
         setMarkdownEnabled(markdownEnabled)
         boundTaskId = task.id
         taskDepth = task.depth

@@ -213,7 +213,7 @@ open class MainFragment : AbstractNotesFragment(R.layout.fragment_main) {
             }
             R.id.action_export_all_markdown -> exportMarkdown()
             R.id.action_search -> findNavController().navigateSafely(actionToSearch())
-            R.id.action_layout_mode -> toggleLayoutMode()
+            R.id.action_layout_mode -> showLayoutModeChooser()
             R.id.action_sort_name_asc -> activityModel.setSortMethod(SortMethod.TITLE_ASC)
             R.id.action_sort_name_desc -> activityModel.setSortMethod(SortMethod.TITLE_DESC)
             R.id.action_sort_created_asc -> activityModel.setSortMethod(SortMethod.CREATION_ASC)
@@ -306,7 +306,7 @@ open class MainFragment : AbstractNotesFragment(R.layout.fragment_main) {
     private fun setLayoutChangeActionIcon() {
         mainMenu?.findItem(R.id.action_layout_mode)?.apply {
             isVisible = true
-            setIcon(if (data.layoutMode == LayoutMode.GRID) R.drawable.ic_list else R.drawable.ic_grid)
+            setIcon(if (data.layoutMode == LayoutMode.GRID) R.drawable.ic_grid else R.drawable.ic_list)
         }
     }
 

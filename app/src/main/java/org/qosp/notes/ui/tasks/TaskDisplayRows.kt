@@ -3,7 +3,10 @@ package org.qosp.notes.ui.tasks
 import org.qosp.notes.data.model.NoteTask
 
 internal sealed class TaskDisplayRow {
-    data class Item(val index: Int, val task: NoteTask, val compactDepths: List<Int> = emptyList()) : TaskDisplayRow()
+    data class Item(
+        val index: Int, val task: NoteTask, val compactDepths: List<Int> = emptyList(),
+        val hiddenForDrag: Boolean = false,
+    ) : TaskDisplayRow()
     data class Completed(val count: Int, val expanded: Boolean) : TaskDisplayRow()
 }
 
@@ -21,6 +24,9 @@ internal object TaskDisplayRows {
                         index++
                     }
                     add(TaskDisplayRow.Item(start, tasks[start], depths))
+                    for (child in start + 1 until index) {
+                        add(TaskDisplayRow.Item(child, tasks[child], hiddenForDrag = true))
+                    }
                 }
             }
         } else tasks.mapIndexed { index, task -> TaskDisplayRow.Item(index, task) }

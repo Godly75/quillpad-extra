@@ -8,6 +8,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isNotEmpty
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
+import android.widget.LinearLayout
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import io.noties.markwon.Markwon
@@ -22,6 +24,7 @@ import org.qosp.notes.ui.attachments.recycler.AttachmentViewHolder
 import org.qosp.notes.ui.attachments.recycler.AttachmentsAdapter
 import org.qosp.notes.ui.attachments.recycler.AttachmentsPreviewGridManager
 import org.qosp.notes.ui.editor.markdown.applyTo
+import org.qosp.notes.ui.common.NoteSummary
 import org.qosp.notes.ui.tasks.TasksAdapter
 import org.qosp.notes.ui.utils.dp
 import org.qosp.notes.ui.utils.ellipsize
@@ -33,6 +36,7 @@ class NoteViewHolder(
     private val context: Context,
     private val searchMode: Boolean,
     private val markwon: Markwon,
+    private val onSummarySelect: ((Long) -> Unit)?,
     tasksViewPool: RecyclerView.RecycledViewPool,
     attachmentsViewPool: RecyclerView.RecycledViewPool,
 ) : RecyclerView.ViewHolder(binding.root), SelectableViewHolder {
@@ -40,10 +44,12 @@ class NoteViewHolder(
     private val tasksAdapter = TasksAdapter(true, null, markwon)
     private val attachmentsAdapter = AttachmentsAdapter(null, true)
 
+    private var boundNoteId: Long? = null
     private val defaultStrokeWidth = 1.dp(context)
     private val selectedStrokeWidth = 2.dp(context)
 
     init {
+        binding.summaryCheckbox.setOnClickListener { boundNoteId?.let { onSummarySelect?.invoke(it) } }
         binding.recyclerAttachments.apply {
             layoutManager = AttachmentsPreviewGridManager(context, 2)
             adapter = attachmentsAdapter
@@ -57,8 +63,12 @@ class NoteViewHolder(
         }
 
         if (listener != null) {
-            itemView.setOnClickListener { listener.onItemClick(bindingAdapterPosition, binding) }
-            itemView.setOnLongClickListener { listener.onLongClick(bindingAdapterPosition, binding) }
+            itemView.setOnClickListener {
+                if (bindingAdapterPosition != RecyclerView.NO_POSITION) listener.onItemClick(bindingAdapterPosition, binding)
+            }
+            itemView.setOnLongClickListener {
+                bindingAdapterPosition != RecyclerView.NO_POSITION && listener.onLongClick(bindingAdapterPosition, binding)
+            }
         }
     }
 
@@ -198,8 +208,40 @@ class NoteViewHolder(
         }
     }
 
-    fun bind(note: Note) {
+    fun bind(note: Note, summaryMode: Boolean = false) {
+        boundNoteId = note.id
         binding.root.bindPaperStyle(note.id)
+        val showCheckbox = summaryMode && onSummarySelect != null
+        binding.summaryCheckbox.isVisible = showCheckbox
+        binding.summaryCheckbox.contentDescription = context.getString(
+            R.string.select_note_for_management, note.title.ifBlank { context.getString(R.string.indicator_untitled) }
+        )
+        binding.textViewContent.updateLayoutParams<LinearLayout.LayoutParams> {
+            marginStart = context.resources.getDimensionPixelSize(R.dimen.card_note_padding) +
+                if (showCheckbox) 48.dp(context) else 0
+        }
+        binding.textViewTitle.maxLines = if (summaryMode) 1 else 2
+        binding.textViewContent.maxLines = if (summaryMode) 2 else 12
+        if (summaryMode) {
+            binding.textViewTitle.isVisible = true
+            binding.textViewTitle.text = note.title.ifBlank { context.getString(R.string.indicator_untitled) }
+            val raw = if (note.isList) note.taskList.firstOrNull { it.content.isNotBlank() }?.content.orEmpty() else note.content
+            val plain = if (note.isMarkdownEnabled && raw.isNotBlank()) {
+                try { markwon.toMarkdown(raw.take(1500)).toString() } catch (_: Exception) { raw.take(1500) }
+            } else raw.take(1500)
+            val summary = NoteSummary.firstSentence(plain, context.resources.configuration.locales[0])
+            binding.textViewContent.ellipsize = android.text.TextUtils.TruncateAt.END
+            binding.textViewContent.text = summary
+            binding.textViewContent.isVisible = summary.isNotBlank()
+            binding.recyclerTasks.isVisible = false
+            binding.indicatorMoreTasks.isVisible = false
+            binding.recyclerAttachments.isVisible = false
+            binding.containerTags.isVisible = false
+            updateBackgroundColor(note.color)
+            updateIndicatorIcons(note, note.reminders.isNotEmpty())
+            ViewCompat.setTransitionName(binding.root, "editor_" + note.id)
+            return
+        }
         setTextContent(note)
         setTasks(note, useDiff = false)
         setTitle(note)
@@ -212,6 +254,7 @@ class NoteViewHolder(
     }
 
     override fun onSelectedStatusChanged(isSelected: Boolean) {
+        binding.summaryCheckbox.isChecked = isSelected
         binding.root.isChecked = isSelected
         binding.root.strokeWidth = if (isSelected) selectedStrokeWidth else defaultStrokeWidth
     }

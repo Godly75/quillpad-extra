@@ -1,0 +1,1 @@
+Fix checklist swipes and grouped dragging. Add a sortable title and first sentence list with selection checkboxes and bulk deletion.

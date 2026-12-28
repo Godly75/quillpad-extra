@@ -223,7 +223,7 @@ class SettingsFragment : BaseFragment(resId = R.layout.fragment_settings) {
                 binding.settingLayoutMode.setIcon(
                     when (layoutMode) {
                         LayoutMode.GRID -> R.drawable.ic_grid
-                        LayoutMode.LIST -> R.drawable.ic_list
+                        LayoutMode.LIST, LayoutMode.SUMMARY -> R.drawable.ic_list
                     }
                 )
                 binding.settingSortMethod.subText = getString(sortMethod.nameResource)

@@ -3,6 +3,7 @@ package org.qosp.notes.ui.utils.views
 import android.content.Context
 import android.util.AttributeSet
 import android.view.MotionEvent
+import android.graphics.Rect
 import android.view.View
 import android.content.SharedPreferences
 import org.qosp.notes.R
@@ -42,7 +43,20 @@ class NoteCardView : MaterialCardView {
         super.onDetachedFromWindow()
     }
 
+    private var checkboxGesture = false
+    private val checkboxBounds = Rect()
+
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-        return true
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            val checkbox = findViewById<View>(R.id.summary_checkbox)
+            checkboxGesture = checkbox != null && checkbox.visibility == View.VISIBLE && run {
+                checkbox.getDrawingRect(checkboxBounds)
+                offsetDescendantRectToMyCoords(checkbox, checkboxBounds)
+                checkboxBounds.contains(ev.x.toInt(), ev.y.toInt())
+            }
+        }
+        val intercept = !checkboxGesture
+        if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) checkboxGesture = false
+        return intercept
     }
 }
