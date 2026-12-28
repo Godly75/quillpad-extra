@@ -52,10 +52,10 @@ class TaskDisplayRowsTest {
         val compact = TaskDisplayRows.build(grouped, true, false, compactGroups = true)
             .filterIsInstance<TaskDisplayRow.Item>()
         assertEquals(listOf(0, 1, 2, 3, 4, 5), compact.map { it.index })
-        assertEquals(listOf(0, 3, 5), compact.filterNot { it.hiddenForDrag }.map { it.index })
+        assertEquals(listOf(0, 3, 5), compact.filterNot { it.hiddenInCompactGroup }.map { it.index })
         assertEquals(listOf(1, 2), compact[0].compactDepths)
         assertEquals(listOf(1), compact[3].compactDepths)
-        assertEquals(listOf(1, 2, 4), compact.filter { it.hiddenForDrag }.map { it.index })
+        assertEquals(listOf(1, 2, 4), compact.filter { it.hiddenInCompactGroup }.map { it.index })
         assertEquals(6, TaskDisplayRows.build(grouped, true, false).size)
     }
 }

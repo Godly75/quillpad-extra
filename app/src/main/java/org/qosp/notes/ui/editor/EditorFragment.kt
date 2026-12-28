@@ -168,6 +168,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
     private val titleHistory = EditHistory<String>()
     private var dragBefore: List<NoteTask>? = null
     private var draggingGroup = false
+    private var groupsCollapsed = false
     private var dragGroupId: Long? = null
     private var dragSession = 0L
     private var lastTitle = ""
@@ -419,6 +420,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        groupsCollapsed = savedInstanceState?.getBoolean("groups_collapsed") ?: false
         sharedElementEnterTransition = MaterialContainerTransform().apply {
             drawingViewId = R.id.nav_host_fragment
             duration = 300L
@@ -429,6 +431,11 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
         reenterTransition = MaterialSharedAxis(MaterialSharedAxis.Z, true).apply { duration = 300L }
 
         postponeEnterTransition()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean("groups_collapsed", groupsCollapsed)
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -699,6 +706,30 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                     itemTouchHelper.startDrag(viewHolder)
                 }
 
+                override fun onToggleAllGroups(viewHolder: TaskViewHolder) {
+                    if (!model.inEditMode || dragBefore != null || tasksAdapter.tasks.none { it.depth > 0 }) return
+                    var index = tasksAdapter.taskIndexAt(viewHolder.bindingAdapterPosition)
+                    if (index !in tasksAdapter.tasks.indices) return
+                    while (index > 0 && tasksAdapter.tasks[index].depth > 0) index--
+                    val rootId = tasksAdapter.tasks[index].id
+                    val scroll = binding.scrollView
+                    val recycler = binding.recyclerTasks
+                    val session = ++dragSession
+                    scroll.unlockDrag()
+                    val desiredY = scroll.lockForDrag(viewHolder.itemView)
+                    groupsCollapsed = !groupsCollapsed
+                    tasksAdapter.setGroupsCollapsed(groupsCollapsed)
+                    recycler.doOnPreDraw {
+                        if (session == dragSession) {
+                            val rootIndex = tasksAdapter.tasks.indexOfFirst { it.id == rootId }
+                            val holder = recycler.findViewHolderForAdapterPosition(tasksAdapter.adapterPositionForTask(rootIndex))
+                            scroll.alignDragAnchor(holder?.itemView, desiredY)
+                            scroll.unlockDrag()
+                        }
+                    }
+                    scroll.postDelayed({ if (session == dragSession) scroll.unlockDrag() }, 500L)
+                }
+
                 override fun onTaskStatusChanged(position: Int, isDone: Boolean) {
                     updateTask(position = position, isDone = isDone)
                 }
@@ -755,6 +786,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             markwon = markwon,
             markwonEditor = markwonEditor,
         )
+        tasksAdapter.setGroupsCollapsed(groupsCollapsed)
 
         binding.recyclerTasks.apply {
             isVisible = true

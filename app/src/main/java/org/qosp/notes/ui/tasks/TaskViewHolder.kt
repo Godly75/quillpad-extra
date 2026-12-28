@@ -16,6 +16,7 @@ import androidx.core.animation.doOnEnd
 import androidx.core.text.clearSpans
 import androidx.core.text.toSpannable
 import androidx.core.view.isVisible
+import androidx.core.view.ViewCompat
 import androidx.core.widget.TextViewCompat
 import androidx.core.widget.doOnTextChanged
 import androidx.recyclerview.widget.RecyclerView
@@ -98,6 +99,14 @@ class TaskViewHolder(
                 }
                 taskOptions.contentDescription = context.getString(R.string.task_options)
                 taskOptions.setOnClickListener { showOptions() }
+                taskOptions.setOnLongClickListener {
+                    listener.onToggleAllGroups(this@TaskViewHolder)
+                    true
+                }
+                ViewCompat.addAccessibilityAction(taskOptions, context.getString(R.string.task_toggle_all_groups)) { _, _ ->
+                    listener.onToggleAllGroups(this@TaskViewHolder)
+                    true
+                }
 
 
                 textView.setTextIsSelectable(false)
@@ -299,19 +308,19 @@ class TaskViewHolder(
 
     fun bind(
         task: NoteTask, markdownEnabled: Boolean, compactDepths: List<Int> = emptyList(),
-        hiddenForDrag: Boolean = false,
+        hiddenInCompactGroup: Boolean = false,
     ) {
         val params = itemView.layoutParams
-        val height = if (hiddenForDrag) 0 else android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        val height = if (hiddenInCompactGroup) 0 else android.view.ViewGroup.LayoutParams.WRAP_CONTENT
         if (params != null && params.height != height) {
             params.height = height
             itemView.layoutParams = params
         }
-        itemView.visibility = if (hiddenForDrag) android.view.View.INVISIBLE else android.view.View.VISIBLE
-        itemView.importantForAccessibility = if (hiddenForDrag)
+        itemView.visibility = if (hiddenInCompactGroup) android.view.View.INVISIBLE else android.view.View.VISIBLE
+        itemView.importantForAccessibility = if (hiddenInCompactGroup)
             android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             else android.view.View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-        if (hiddenForDrag) dismissOptions()
+        if (hiddenInCompactGroup) dismissOptions()
         setMarkdownEnabled(markdownEnabled)
         boundTaskId = task.id
         taskDepth = task.depth

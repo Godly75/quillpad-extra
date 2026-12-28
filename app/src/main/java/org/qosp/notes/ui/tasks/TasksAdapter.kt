@@ -25,7 +25,7 @@ class TasksAdapter(
 
     private var fontSize: Float = -1.0f
     private var completedExpanded = false
-    private var compactDrag = false
+    private var groupVisibility = TaskGroupVisibility()
     private var rows: List<TaskDisplayRow> = emptyList()
     var tasks: MutableList<NoteTask> = mutableListOf()
 
@@ -57,7 +57,7 @@ class TasksAdapter(
         var next = position + direction
         while (next in rows.indices) {
             val row = rows[next]
-            if (row is TaskDisplayRow.Item && !row.hiddenForDrag) return next
+            if (row is TaskDisplayRow.Item && !row.hiddenInCompactGroup) return next
             next += direction
         }
         return null
@@ -91,7 +91,7 @@ class TasksAdapter(
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val row = rows[position]) {
             is TaskDisplayRow.Item -> (holder as TaskViewHolder).apply {
-                bind(row.task, markdownEnabled, row.compactDepths, row.hiddenForDrag)
+                bind(row.task, markdownEnabled, row.compactDepths, row.hiddenInCompactGroup)
                 isEnabled = editingEnabled
             }
             is TaskDisplayRow.Completed -> (holder as CompletedHeaderHolder).apply {
@@ -116,15 +116,19 @@ class TasksAdapter(
         refreshRows(notify = true, useDiff = useDiff)
     }
 
-    fun setCompactDrag(enabled: Boolean) {
-        if (compactDrag == enabled) return
-        compactDrag = enabled
-        refreshRows()
+    fun setCompactDrag(enabled: Boolean) = updateGroupVisibility(groupVisibility.copy(dragging = enabled))
+
+    fun setGroupsCollapsed(collapsed: Boolean) = updateGroupVisibility(groupVisibility.copy(collapsed = collapsed))
+
+    private fun updateGroupVisibility(visibility: TaskGroupVisibility) {
+        val changed = groupVisibility.compact != visibility.compact
+        groupVisibility = visibility
+        if (changed) refreshRows()
     }
 
     fun refreshRows(notify: Boolean = true, useDiff: Boolean = true) {
         val old = rows
-        rows = TaskDisplayRows.build(tasks, groupCompleted = !inPreview, expanded = completedExpanded, compactGroups = compactDrag)
+        rows = TaskDisplayRows.build(tasks, groupCompleted = !inPreview, expanded = completedExpanded, compactGroups = groupVisibility.compact)
         if (!notify) return
         if (useDiff) DiffUtil.calculateDiff(RowDiff(old, rows)).dispatchUpdatesTo(this)
         else notifyDataSetChanged()
@@ -167,7 +171,7 @@ class TasksAdapter(
         override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
             val a = old[oldItemPosition]
             val b = new[newItemPosition]
-            return if (a is TaskDisplayRow.Item && b is TaskDisplayRow.Item) a.task == b.task && a.compactDepths == b.compactDepths && a.hiddenForDrag == b.hiddenForDrag else a == b
+            return if (a is TaskDisplayRow.Item && b is TaskDisplayRow.Item) a.task == b.task && a.compactDepths == b.compactDepths && a.hiddenInCompactGroup == b.hiddenInCompactGroup else a == b
         }
     }
 }

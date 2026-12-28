@@ -11,6 +11,7 @@ Checklist notes support two levels of nested items.
 - Drag the separate handle vertically to move an item or its entire subtree. While dragging a top-level item, nested rows temporarily collapse into small bars and return after release. The list stays still and groups move one neighboring row at a time after crossing its midpoint.
 - Swipe left to run the action selected in Settings > Left swipe action. The default outdents nested items and opens options for top-level items.
 - Available left-swipe actions include showing options, toggling completion, outdenting, choosing a color, moving a block up, deleting and disabling the gesture.
+- Long-press an item's options button to collapse or expand all nested groups. Collapsed groups use the same compact bars shown during dragging. A tap still opens the item menu.
 - Completed items appear in an expandable section in the editor.
 
 ## Storage

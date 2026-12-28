@@ -1,6 +1,7 @@
 <resources>
     <string name="task_options_and_drag">Task options and drag handle</string>
     <string name="task_indent">Indent item</string>
+    <string name="task_toggle_all_groups">Collapse or expand all groups</string>
     <string name="task_outdent">Outdent item</string>
     <string name="task_delete">Delete item</string>
     <!-- Navigation drawer -->
