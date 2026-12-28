@@ -3,12 +3,18 @@ package org.qosp.notes.ui.utils.views;
 import android.content.Context;
 import android.graphics.Rect;
 import android.util.AttributeSet;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import androidx.core.widget.NestedScrollView;
 
 /** Keeps the editor viewport stable while checklist groups change height. */
 public class DragLockedScrollView extends NestedScrollView {
+    public interface DragPointerListener {
+        void onPointer(float rawY, int action);
+    }
+
+    private DragPointerListener dragPointerListener;
     private Integer lockedY;
     private int[] originalPadding;
     private int originalFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS;
@@ -17,6 +23,38 @@ public class DragLockedScrollView extends NestedScrollView {
     public DragLockedScrollView(Context context, AttributeSet attrs) { super(context, attrs); }
     public DragLockedScrollView(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
+    }
+
+    public void setDragPointerListener(DragPointerListener listener) {
+        dragPointerListener = listener;
+        requestDisallowInterceptTouchEvent(listener != null);
+    }
+
+    @Override public boolean onInterceptTouchEvent(MotionEvent event) {
+        return dragPointerListener == null && super.onInterceptTouchEvent(event);
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (dragPointerListener != null) {
+            dragPointerListener.onPointer(event.getRawY(), event.getActionMasked());
+        }
+        return super.dispatchTouchEvent(event);
+    }
+
+    /** Scroll only on behalf of the drag, keeping focus-driven scrolling locked. */
+    public int scrollForDrag(int delta) {
+        if (lockedY == null || delta == 0) return 0;
+        View child = getChildAt(0);
+        if (child == null) return 0;
+        int temporaryPadding = originalPadding == null ? 0 : getHeight();
+        int maxY = Math.max(0, child.getHeight() - temporaryPadding
+            - getHeight() + getPaddingTop() + getPaddingBottom());
+        int before = getScrollY();
+        int target = Math.max(0, Math.min(maxY, before + delta));
+        lockedY = target;
+        super.scrollTo(getScrollX(), target);
+        lockedY = getScrollY();
+        return getScrollY() - before;
     }
 
     public int lockForDrag(View anchor) {
@@ -57,6 +95,7 @@ public class DragLockedScrollView extends NestedScrollView {
             child.setPadding(originalPadding[0], originalPadding[1], originalPadding[2], originalPadding[3]);
         }
         originalPadding = null;
+        setDragPointerListener(null);
         lockedY = null;
         setDescendantFocusability(originalFocusability);
     }

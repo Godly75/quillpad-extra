@@ -10,6 +10,23 @@ class TaskDragPolicyTest {
         TaskDragPolicy.Target(3, 300f), TaskDragPolicy.Target(4, 400f),
     )
 
+    @Test fun scrollsOnlyNearViewportEdgesInBothDirections() {
+        fun step(y: Float, elapsed: Long = 16L) =
+            TaskDragPolicy.edgeScrollStep(y, 100f, 900f, 64f, 500f, elapsed)
+        assertEquals(0f, step(500f), 0.001f)
+        assertEquals(-8f, step(100f), 0.001f)
+        assertEquals(8f, step(900f), 0.001f)
+        assertEquals(4f, step(868f), 0.001f)
+        assertEquals(16f, step(950f, 1000L), 0.001f)
+        assertEquals(0f, step(900f, 0L), 0.001f)
+    }
+
+    @Test fun keepsDraggedRowUnderPointerWhenViewportMoves() {
+        assertEquals(30f, TaskDragPolicy.dragTranslation(300f, 320f, 350f, 300f), 0.001f)
+        assertEquals(130f, TaskDragPolicy.dragTranslation(300f, 320f, 350f, 200f), 0.001f)
+        assertEquals(-70f, TaskDragPolicy.dragTranslation(300f, 320f, 350f, 400f), 0.001f)
+    }
+
     @Test fun neverSkipsNeighborsEvenForLargeMovements() {
         assertNull(TaskDragPolicy.targetPosition(1, 390f, targets.filter { it.position > 2 }, 8f))
         assertEquals(2, TaskDragPolicy.targetPosition(1, 390f, targets, 8f))

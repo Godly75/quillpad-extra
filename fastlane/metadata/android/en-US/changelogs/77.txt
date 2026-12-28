@@ -1,0 +1,1 @@
+Allow grouped checklist items to scroll toward either screen edge while dragging. Keep the dragged group under the pointer.

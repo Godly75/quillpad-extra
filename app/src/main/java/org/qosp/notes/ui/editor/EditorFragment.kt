@@ -171,6 +171,67 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
     private var groupsCollapsed = false
     private var dragGroupId: Long? = null
     private var dragSession = 0L
+    private var groupPointerY = 0f
+    private var groupStartPointerY = 0f
+    private var groupStartTop = 0f
+    private var groupPointerActive = false
+    private var groupFrameTime = 0L
+    private var groupScrollRemainder = 0f
+    private var groupAnimator: RecyclerView.ItemAnimator? = null
+
+    private val groupDragFrame = object : Runnable {
+        override fun run() {
+            if (!groupPointerActive || !draggingGroup || view == null) return
+            val scroll = binding.scrollView
+            val recycler = binding.recyclerTasks
+            val now = android.os.SystemClock.uptimeMillis()
+            val elapsed = if (groupFrameTime == 0L) 16L else now - groupFrameTime
+            groupFrameTime = now
+            val location = IntArray(2)
+            scroll.getLocationOnScreen(location)
+            val density = resources.displayMetrics.density
+            groupScrollRemainder += TaskDragPolicy.edgeScrollStep(
+                groupPointerY, location[1].toFloat(), (location[1] + scroll.height).toFloat(),
+                64f * density, 500f * density, elapsed
+            )
+            val step = groupScrollRemainder.toInt()
+            if (step != 0) {
+                val moved = scroll.scrollForDrag(step)
+                groupScrollRemainder = if (moved == step) groupScrollRemainder - step else 0f
+            }
+            moveGroupAtPointer(recycler)
+            recycler.invalidate()
+            scroll.postOnAnimation(this)
+        }
+    }
+
+    private fun moveGroupAtPointer(recycler: RecyclerView) {
+        if (recycler.isComputingLayout || recycler.hasPendingAdapterUpdates()) return
+        val index = tasksAdapter.tasks.indexOfFirst { it.id == dragGroupId }
+        if (index < 0) return
+        val position = tasksAdapter.adapterPositionForTask(index)
+        val selected = recycler.findViewHolderForAdapterPosition(position) ?: return
+        val location = IntArray(2)
+        val targets = listOfNotNull(
+            tasksAdapter.adjacentVisibleTaskPosition(position, -1),
+            tasksAdapter.adjacentVisibleTaskPosition(position, 1)
+        ).mapNotNull { p ->
+            val holder = recycler.findViewHolderForAdapterPosition(p) ?: return@mapNotNull null
+            holder.itemView.getLocationOnScreen(location)
+            val top = location[1] - holder.itemView.translationY
+            TaskDragPolicy.Target(p, top + holder.itemView.height / 2f)
+        }
+        val center = groupStartTop + groupPointerY - groupStartPointerY + selected.itemView.height / 2f
+        val next = TaskDragPolicy.targetPosition(
+            position, center, targets, 8.dp(requireContext()).toFloat(),
+            tasksAdapter.adjacentVisibleTaskPosition(position, -1),
+            tasksAdapter.adjacentVisibleTaskPosition(position, 1)
+        ) ?: return
+        val to = tasksAdapter.taskIndexAt(next)
+        if (tasksAdapter.tasks.getOrNull(index)?.isDone != tasksAdapter.tasks.getOrNull(to)?.isDone) return
+        val updated = TaskHierarchy.move(tasksAdapter.tasks, index, to)
+        if (updated != tasksAdapter.tasks) tasksAdapter.submitList(updated)
+    }
     private var lastTitle = ""
     private var applyingTitleHistory = false
 
@@ -324,21 +385,24 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             dropTargets: MutableList<RecyclerView.ViewHolder>,
             curX: Int,
             curY: Int,
-        ): RecyclerView.ViewHolder? {
-            if (!draggingGroup) return super.chooseDropTarget(selected, dropTargets, curX, curY)
-            val position = selected.bindingAdapterPosition
-            if (position == RecyclerView.NO_POSITION) return null
-            val center = curY + selected.itemView.height / 2f
-            val targets = dropTargets.filterIsInstance<TaskViewHolder>().map {
-                TaskDragPolicy.Target(it.bindingAdapterPosition, it.itemView.y + it.itemView.height / 2f)
+        ): RecyclerView.ViewHolder? =
+            if (draggingGroup) null else super.chooseDropTarget(selected, dropTargets, curX, curY)
+
+        override fun onChildDraw(
+            c: Canvas, recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder,
+            dX: Float, dY: Float, actionState: Int, isCurrentlyActive: Boolean,
+        ) {
+            if (draggingGroup && actionState == ACTION_STATE_DRAG) {
+                val location = IntArray(2)
+                viewHolder.itemView.getLocationOnScreen(location)
+                val layoutTop = location[1] - viewHolder.itemView.translationY
+                val translation = TaskDragPolicy.dragTranslation(
+                    groupStartTop, groupStartPointerY, groupPointerY, layoutTop
+                )
+                super.onChildDraw(c, recyclerView, viewHolder, 0f, translation, actionState, isCurrentlyActive)
+            } else {
+                super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
             }
-            val next = TaskDragPolicy.targetPosition(
-                position, center, targets, 8.dp(requireContext()).toFloat(),
-                tasksAdapter.adjacentVisibleTaskPosition(position, -1),
-                tasksAdapter.adjacentVisibleTaskPosition(position, 1),
-            )
-                ?: return null
-            return dropTargets.firstOrNull { it.bindingAdapterPosition == next }
         }
 
         override fun interpolateOutOfBoundsScroll(
@@ -388,15 +452,20 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
         }
 
         override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+            if (draggingGroup) {
+                groupPointerActive = false
+                binding.scrollView.removeCallbacks(groupDragFrame)
+                binding.scrollView.setDragPointerListener(null)
+            }
+            val locationBeforeClear = IntArray(2)
+            viewHolder.itemView.getLocationInWindow(locationBeforeClear)
             super.clearView(recyclerView, viewHolder)
             (viewHolder as? TaskViewHolder)?.let {
                 if (it.isBeingMoved) it.isBeingMoved = false
             }
             if (draggingGroup) {
                 val scroll = binding.scrollView
-                val location = IntArray(2)
-                viewHolder.itemView.getLocationInWindow(location)
-                val desiredY = location[1]
+                val desiredY = locationBeforeClear[1]
                 val taskId = dragGroupId
                 val session = dragSession
                 tasksAdapter.setCompactDrag(false)
@@ -406,9 +475,19 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                         val holder = recyclerView.findViewHolderForAdapterPosition(tasksAdapter.adapterPositionForTask(index))
                         scroll.alignDragAnchor(holder?.itemView, desiredY)
                         scroll.unlockDrag()
+                        recyclerView.itemAnimator = groupAnimator
+                        groupAnimator = null
                     }
                 }
-                scroll.postDelayed({ if (session == dragSession) scroll.unlockDrag() }, 500L)
+                scroll.postDelayed({
+                    if (session == dragSession) {
+                        scroll.unlockDrag()
+                        if (groupAnimator != null) {
+                            recyclerView.itemAnimator = groupAnimator
+                            groupAnimator = null
+                        }
+                    }
+                }, 500L)
                 dragGroupId = null
             }
             draggingGroup = false
@@ -657,6 +736,13 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
     }
 
     override fun onDestroyView() {
+        groupPointerActive = false
+        binding.scrollView.removeCallbacks(groupDragFrame)
+        binding.scrollView.setDragPointerListener(null)
+        if (groupAnimator != null) {
+            binding.recyclerTasks.itemAnimator = groupAnimator
+            groupAnimator = null
+        }
         binding.scrollView.unlockDrag()
         // Dismiss the snackbar which is shown for deleted notes
         snackbar?.dismiss()
@@ -681,7 +767,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
         tasksAdapter = TasksAdapter(
             false,
             object : TaskRecyclerListener {
-                override fun onDrag(viewHolder: TaskViewHolder) {
+                override fun onDrag(viewHolder: TaskViewHolder, rawY: Float) {
                     dragSession++
                     binding.scrollView.unlockDrag()
                     dragBefore = tasksAdapter.tasks.toList()
@@ -690,7 +776,25 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                     if (draggingGroup) {
                         val scroll = binding.scrollView
                         val recycler = binding.recyclerTasks
+                        val screenLocation = IntArray(2)
+                        viewHolder.itemView.getLocationOnScreen(screenLocation)
+                        groupStartTop = screenLocation[1].toFloat()
+                        groupStartPointerY = rawY
+                        groupPointerY = rawY
+                        groupPointerActive = true
+                        groupFrameTime = 0L
+                        groupScrollRemainder = 0f
+                        groupAnimator = recycler.itemAnimator
+                        recycler.itemAnimator = null
                         val desiredY = scroll.lockForDrag(viewHolder.itemView)
+                        scroll.setDragPointerListener { y, action ->
+                            groupPointerY = y
+                            if (action == android.view.MotionEvent.ACTION_UP ||
+                                action == android.view.MotionEvent.ACTION_CANCEL) {
+                                groupPointerActive = false
+                                scroll.removeCallbacks(groupDragFrame)
+                            }
+                        }
                         val taskId = tasksAdapter.tasks.getOrNull(index)?.id
                         dragGroupId = taskId
                         val session = dragSession
@@ -702,6 +806,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                                 scroll.alignDragAnchor(holder?.itemView, desiredY)
                             }
                         }
+                        scroll.postOnAnimation(groupDragFrame)
                     }
                     itemTouchHelper.startDrag(viewHolder)
                 }

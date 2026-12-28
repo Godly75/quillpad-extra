@@ -94,7 +94,7 @@ class TaskViewHolder(
                 dragHandle.contentDescription = context.getString(R.string.task_drag)
                 @SuppressLint("ClickableViewAccessibility")
                 dragHandle.setOnTouchListener { _, event ->
-                    if (event.actionMasked == MotionEvent.ACTION_DOWN) listener.onDrag(this@TaskViewHolder)
+                    if (event.actionMasked == MotionEvent.ACTION_DOWN) listener.onDrag(this@TaskViewHolder, event.rawY)
                     true
                 }
                 taskOptions.contentDescription = context.getString(R.string.task_options)
