@@ -199,6 +199,7 @@ class NoteViewHolder(
     }
 
     fun bind(note: Note) {
+        binding.root.bindPaperStyle(note.id)
         setTextContent(note)
         setTasks(note, useDiff = false)
         setTitle(note)

@@ -93,6 +93,7 @@ import org.qosp.notes.ui.editor.dialog.InsertHyperlinkDialog
 import org.qosp.notes.ui.editor.dialog.InsertImageDialog
 import org.qosp.notes.ui.editor.dialog.InsertTableDialog
 import org.qosp.notes.ui.editor.history.EditHistory
+import org.qosp.notes.ui.tasks.TaskDragPolicy
 import org.qosp.notes.ui.tasks.TaskIndentGesture
 import org.qosp.notes.ui.tasks.TaskMarkdown
 import org.qosp.notes.ui.tasks.TaskMarkdownDialog
@@ -106,6 +107,8 @@ import org.qosp.notes.ui.recorder.RECORD_CODE
 import org.qosp.notes.ui.recorder.RecordAudioDialog
 import org.qosp.notes.ui.reminders.EditReminderDialog
 import org.qosp.notes.ui.tasks.TaskRecyclerListener
+import org.qosp.notes.ui.paper.PaperDecoration
+import org.qosp.notes.ui.paper.PaperStyleStore
 import org.qosp.notes.ui.tasks.TaskViewHolder
 import org.qosp.notes.ui.tasks.TasksAdapter
 import org.qosp.notes.ui.utils.ChooseFilesContract
@@ -161,6 +164,9 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
     private val taskHistory = EditHistory<List<NoteTask>>()
     private val titleHistory = EditHistory<String>()
     private var dragBefore: List<NoteTask>? = null
+    private var draggingGroup = false
+    private var dragGroupId: Long? = null
+    private var dragSession = 0L
     private var lastTitle = ""
     private var applyingTitleHistory = false
 
@@ -309,6 +315,41 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
         override fun getSwipeDirs(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int =
             if (viewHolder is TaskViewHolder && data.leftSwipeAction != LeftSwipeAction.NONE) LEFT else 0
 
+        override fun getMoveThreshold(viewHolder: RecyclerView.ViewHolder): Float =
+            if (draggingGroup) 0f else super.getMoveThreshold(viewHolder)
+
+        override fun chooseDropTarget(
+            selected: RecyclerView.ViewHolder,
+            dropTargets: MutableList<RecyclerView.ViewHolder>,
+            curX: Int,
+            curY: Int,
+        ): RecyclerView.ViewHolder? {
+            if (!draggingGroup) return super.chooseDropTarget(selected, dropTargets, curX, curY)
+            val position = selected.bindingAdapterPosition
+            if (position == RecyclerView.NO_POSITION) return null
+            val center = curY + selected.itemView.height / 2f
+            val targets = dropTargets.filterIsInstance<TaskViewHolder>().map {
+                TaskDragPolicy.Target(it.bindingAdapterPosition, it.itemView.y + it.itemView.height / 2f)
+            }
+            val next = TaskDragPolicy.targetPosition(position, center, targets, 8.dp(requireContext()).toFloat())
+                ?: return null
+            return dropTargets.firstOrNull { it.bindingAdapterPosition == next }
+        }
+
+        override fun interpolateOutOfBoundsScroll(
+            recyclerView: RecyclerView, viewSize: Int, viewSizeOutOfBounds: Int,
+            totalSize: Int, msSinceStartScroll: Long,
+        ): Int = if (draggingGroup) 0 else super.interpolateOutOfBoundsScroll(
+            recyclerView, viewSize, viewSizeOutOfBounds, totalSize, msSinceStartScroll
+        )
+
+        override fun onMoved(
+            recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder, fromPos: Int,
+            target: RecyclerView.ViewHolder, toPos: Int, x: Int, y: Int,
+        ) {
+            if (!draggingGroup) super.onMoved(recyclerView, viewHolder, fromPos, target, toPos, x, y)
+        }
+
         override fun getSwipeEscapeVelocity(defaultValue: Float) = 3 * defaultValue
 
         override fun getSwipeVelocityThreshold(defaultValue: Float) = defaultValue / 3
@@ -357,6 +398,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             viewHolder: RecyclerView.ViewHolder,
             target: RecyclerView.ViewHolder,
         ): Boolean {
+            if (draggingGroup && kotlin.math.abs(viewHolder.bindingAdapterPosition - target.bindingAdapterPosition) != 1) return false
             val from = tasksAdapter.taskIndexAt(viewHolder.bindingAdapterPosition)
             val to = tasksAdapter.taskIndexAt(target.bindingAdapterPosition)
             if (tasksAdapter.tasks.getOrNull(from)?.isDone != tasksAdapter.tasks.getOrNull(to)?.isDone) return false
@@ -423,7 +465,26 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             (viewHolder as? TaskViewHolder)?.let {
                 if (it.isBeingMoved) it.isBeingMoved = false
             }
-            tasksAdapter.setCompactDrag(false)
+            if (draggingGroup) {
+                val scroll = binding.scrollView
+                val location = IntArray(2)
+                viewHolder.itemView.getLocationInWindow(location)
+                val desiredY = location[1]
+                val taskId = dragGroupId
+                val session = dragSession
+                tasksAdapter.setCompactDrag(false)
+                recyclerView.doOnPreDraw {
+                    if (session == dragSession) {
+                        val index = tasksAdapter.tasks.indexOfFirst { it.id == taskId }
+                        val holder = recyclerView.findViewHolderForAdapterPosition(tasksAdapter.adapterPositionForTask(index))
+                        scroll.alignDragAnchor(holder?.itemView, desiredY)
+                        scroll.unlockDrag()
+                    }
+                }
+                scroll.postDelayed({ if (session == dragSession) scroll.unlockDrag() }, 500L)
+                dragGroupId = null
+            }
+            draggingGroup = false
             dragBefore?.let { recordTaskChange(it) }
             dragBefore = null
             model.updateTaskList(tasksAdapter.tasks)
@@ -585,6 +646,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                 R.id.action_change_color -> {
                     showColorChangeDialog()
                 }
+                R.id.action_paper_style -> showPaperStyleDialog()
 
                 R.id.action_export_markdown -> exportMarkdown(listOf(note))
                 R.id.action_export_note -> {
@@ -662,6 +724,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
     }
 
     override fun onDestroyView() {
+        binding.scrollView.unlockDrag()
         // Dismiss the snackbar which is shown for deleted notes
         snackbar?.dismiss()
         itemTouchHelper.attachToRecyclerView(null)
@@ -686,9 +749,27 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             false,
             object : TaskRecyclerListener {
                 override fun onDrag(viewHolder: TaskViewHolder) {
+                    dragSession++
+                    binding.scrollView.unlockDrag()
                     dragBefore = tasksAdapter.tasks.toList()
                     val index = tasksAdapter.taskIndexAt(viewHolder.bindingAdapterPosition)
-                    if (tasksAdapter.tasks.getOrNull(index)?.depth == 0) tasksAdapter.setCompactDrag(true)
+                    draggingGroup = tasksAdapter.tasks.getOrNull(index)?.depth == 0
+                    if (draggingGroup) {
+                        val scroll = binding.scrollView
+                        val recycler = binding.recyclerTasks
+                        val desiredY = scroll.lockForDrag(viewHolder.itemView)
+                        val taskId = tasksAdapter.tasks.getOrNull(index)?.id
+                        dragGroupId = taskId
+                        val session = dragSession
+                        tasksAdapter.setCompactDrag(true)
+                        recycler.doOnPreDraw {
+                            if (session == dragSession && draggingGroup) {
+                                val current = tasksAdapter.tasks.indexOfFirst { it.id == taskId }
+                                val holder = recycler.findViewHolderForAdapterPosition(tasksAdapter.adapterPositionForTask(current))
+                                scroll.alignDragAnchor(holder?.itemView, desiredY)
+                            }
+                        }
+                    }
                     itemTouchHelper.startDrag(viewHolder)
                 }
 
@@ -941,6 +1022,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
         findItem(R.id.action_delete_note)?.isVisible = !note.isDeleted
         findItem(R.id.action_view_tags)?.isVisible = !note.isDeleted
         findItem(R.id.action_change_color)?.isVisible = !note.isDeleted
+        findItem(R.id.action_paper_style)?.isVisible = !note.isDeleted
         findItem(R.id.action_attach_file)?.isVisible = !note.isDeleted
         findItem(R.id.action_record_audio)?.isVisible = !note.isDeleted
         findItem(R.id.action_take_photo)?.isVisible = !note.isDeleted
@@ -1133,6 +1215,10 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                 null
             )
             notebookView.text = data.notebook?.name ?: getString(R.string.notebooks_unassigned)
+
+            linearLayout.background = PaperDecoration.create(
+                requireContext(), PaperStyleStore.get(requireContext(), data.note.id)
+            )
 
             // Update fragment background colour
             data.note.color.resId(requireContext())?.let { resId ->
@@ -1476,6 +1562,27 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             if (redo) binding.editTextContent.redo() else binding.editTextContent.undo()
         }
         updateUndoRedoMenu()
+    }
+
+    private fun showPaperStyleDialog() {
+        val noteId = data.note?.id ?: return
+        val context = requireContext()
+        val flags = intArrayOf(PaperStyleStore.GRID, PaperStyleStore.RINGS, PaperStyleStore.STICKY)
+        var style = PaperStyleStore.get(context, noteId)
+        val checked = BooleanArray(flags.size) { style and flags[it] != 0 }
+        BaseDialog.build(context) {
+            setTitle(getString(R.string.paper_style_title))
+            setMultiChoiceItems(
+                arrayOf(getString(R.string.paper_style_grid), getString(R.string.paper_style_rings),
+                    getString(R.string.paper_style_sticky)),
+                checked
+            ) { _, which, enabled ->
+                style = if (enabled) style or flags[which] else style and flags[which].inv()
+                PaperStyleStore.set(context, noteId, style)
+                binding.linearLayout.background = PaperDecoration.create(context, style)
+            }
+            setPositiveButton(getString(R.string.action_done)) { _, _ -> }
+        }.show()
     }
 
     private fun showColorChangeDialog() {

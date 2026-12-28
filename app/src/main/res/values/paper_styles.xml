@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="paper_style_title">Paper style</string>
+    <string name="paper_style_grid">Graph paper</string>
+    <string name="paper_style_rings">Tear-off rings</string>
+    <string name="paper_style_sticky">Sticky shadow and folded corner</string>
+</resources>

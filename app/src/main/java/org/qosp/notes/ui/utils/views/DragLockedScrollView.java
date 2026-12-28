@@ -1,0 +1,72 @@
+package org.qosp.notes.ui.utils.views;
+
+import android.content.Context;
+import android.graphics.Rect;
+import android.util.AttributeSet;
+import android.view.View;
+import android.view.ViewGroup;
+import androidx.core.widget.NestedScrollView;
+
+/** Keeps the editor viewport stable while checklist groups change height. */
+public class DragLockedScrollView extends NestedScrollView {
+    private Integer lockedY;
+    private int[] originalPadding;
+    private int originalFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS;
+
+    public DragLockedScrollView(Context context) { super(context); }
+    public DragLockedScrollView(Context context, AttributeSet attrs) { super(context, attrs); }
+    public DragLockedScrollView(Context context, AttributeSet attrs, int defStyleAttr) {
+        super(context, attrs, defStyleAttr);
+    }
+
+    public int lockForDrag(View anchor) {
+        int[] location = new int[2];
+        anchor.getLocationInWindow(location);
+        if (lockedY != null) return location[1];
+        lockedY = getScrollY();
+        originalFocusability = getDescendantFocusability();
+        setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        View focused = findFocus();
+        if (focused != null) focused.clearFocus();
+        View child = getChildAt(0);
+        if (child != null) {
+            originalPadding = new int[] { child.getPaddingLeft(), child.getPaddingTop(),
+                child.getPaddingRight(), child.getPaddingBottom() };
+            child.setPadding(child.getPaddingLeft(), child.getPaddingTop(), child.getPaddingRight(),
+                child.getPaddingBottom() + getHeight());
+        }
+        return location[1];
+    }
+
+    public void alignDragAnchor(View anchor, int desiredY) {
+        if (lockedY == null || anchor == null || !anchor.isAttachedToWindow()) return;
+        int[] location = new int[2];
+        anchor.getLocationInWindow(location);
+        int target = Math.max(0, getScrollY() + location[1] - desiredY);
+        lockedY = target;
+        super.scrollTo(getScrollX(), target);
+        lockedY = getScrollY();
+    }
+
+    public void unlockDrag() {
+        if (lockedY == null) return;
+        View child = getChildAt(0);
+        if (originalPadding != null && child != null) {
+            child.setPadding(originalPadding[0], originalPadding[1], originalPadding[2], originalPadding[3]);
+        }
+        originalPadding = null;
+        lockedY = null;
+        setDescendantFocusability(originalFocusability);
+    }
+
+    @Override public void scrollTo(int x, int y) { super.scrollTo(x, lockedY == null ? y : lockedY); }
+    @Override protected void onOverScrolled(int x, int y, boolean clampedX, boolean clampedY) {
+        super.onOverScrolled(x, lockedY == null ? y : lockedY, clampedX, clampedY);
+    }
+    @Override public void requestChildFocus(View child, View focused) {
+        if (lockedY == null) super.requestChildFocus(child, focused);
+    }
+    @Override public boolean requestChildRectangleOnScreen(View child, Rect rectangle, boolean immediate) {
+        return lockedY == null && super.requestChildRectangleOnScreen(child, rectangle, immediate);
+    }
+}
