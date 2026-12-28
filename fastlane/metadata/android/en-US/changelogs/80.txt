@@ -1,0 +1,1 @@
+Checking or unchecking a checklist parent now applies to all of its nested items.

@@ -12,6 +12,7 @@ Checklist notes support two levels of nested items.
 - Swipe left to run the action selected in Settings > Left swipe action. The default outdents nested items and opens options for top-level items.
 - Available left-swipe actions include showing options, toggling completion, outdenting, choosing a color, moving a block up, deleting and disabling the gesture.
 - Long-press an item's options button to collapse or expand all nested groups. Collapsed groups use the same compact bars shown during dragging. A tap still opens the item menu.
+- Checking or unchecking a parent also updates all of its nested items. Individual items can still be checked independently.
 - Completed items appear in an expandable section in the editor.
 
 ## Storage

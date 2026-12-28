@@ -40,6 +40,15 @@ object TaskHierarchy {
         return result
     }
 
+    /** Apply completion to an item and its entire subtree, leaving siblings unchanged. */
+    fun setCompleted(tasks: List<NoteTask>, position: Int, completed: Boolean): List<NoteTask> {
+        if (position !in tasks.indices) return tasks
+        val end = subtreeEnd(tasks, position)
+        return tasks.mapIndexed { index, task ->
+            if (index in position until end && task.isDone != completed) task.copy(isDone = completed) else task
+        }
+    }
+
     fun remove(tasks: List<NoteTask>, position: Int): List<NoteTask> {
         if (position !in tasks.indices) return tasks
         val end = subtreeEnd(tasks, position)

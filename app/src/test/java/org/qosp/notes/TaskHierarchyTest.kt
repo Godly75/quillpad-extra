@@ -29,6 +29,32 @@ class TaskHierarchyTest {
         assertEquals(listOf(0, 1, 2, 1, 1, 0), result.depths())
     }
 
+    @Test fun checkingAndUncheckingParentUpdatesOnlyItsDescendants() {
+        val tasks = listOf(task(1), task(2, 1), task(3, 2), task(4, 1), task(5), task(6, 1))
+        val checked = TaskHierarchy.setCompleted(tasks, 0, true)
+        assertEquals(listOf(true, true, true, true, false, false), checked.map { it.isDone })
+        assertEquals(tasks.ids(), checked.ids())
+        assertEquals(tasks.depths(), checked.depths())
+        val unchecked = TaskHierarchy.setCompleted(checked, 0, false)
+        assertEquals(tasks, unchecked)
+    }
+
+    @Test fun nestedParentAffectsOnlyItsOwnSubtree() {
+        val tasks = listOf(task(1), task(2, 1), task(3, 2), task(4, 1), task(5))
+        val checked = TaskHierarchy.setCompleted(tasks, 1, true)
+        assertEquals(listOf(false, true, true, false, false), checked.map { it.isDone })
+        val leaf = TaskHierarchy.setCompleted(checked, 2, false)
+        assertEquals(listOf(false, true, false, false, false), leaf.map { it.isDone })
+    }
+
+    @Test fun completingAnAlreadyCheckedParentRepairsMixedChildren() {
+        val tasks = listOf(task(1).copy(isDone = true), task(2, 1), task(3, 2).copy(isDone = true), task(4))
+        val checked = TaskHierarchy.setCompleted(tasks, 0, true)
+        assertEquals(listOf(true, true, true, false), checked.map { it.isDone })
+        assertEquals(checked, TaskHierarchy.setCompleted(checked, 0, true))
+        assertEquals(tasks, TaskHierarchy.setCompleted(tasks, -1, false))
+    }
+
     @Test fun removingParentPromotesDescendantsOneLevel() {
         val result = TaskHierarchy.remove(listOf(task(1), task(2, 1), task(3, 2), task(4, 1)), 0)
         assertEquals(listOf(2L, 3L, 4L), result.ids())

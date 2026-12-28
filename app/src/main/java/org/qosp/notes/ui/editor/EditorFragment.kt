@@ -1745,22 +1745,30 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
         val tasks = tasksAdapter.tasks
         val oldTask = tasks.getOrNull(position) ?: return
         val before = tasks.toList()
-        val newTask = tasks[position].copy(
-            content = content ?: oldTask.content,
-            isDone = isDone ?: oldTask.isDone
-        )
-        tasks[position] = newTask
 
-        if (oldTask.isDone != newTask.isDone && model.moveCheckedItems) {
-            val sorted = TaskHierarchy.moveCompletedToBottom(tasks)
-            if (sorted != tasks) {
-                binding.scrollView.findFocus()?.clearFocus()
-                tasksAdapter.submitList(sorted)
+        if (isDone != null) {
+            var updated = TaskHierarchy.setCompleted(before, position, isDone)
+            if (content != null) {
+                updated = updated.toMutableList().apply { this[position] = this[position].copy(content = content) }
             }
+            if (updated != before && model.moveCheckedItems) {
+                val sorted = TaskHierarchy.moveCompletedToBottom(updated)
+                if (sorted != updated) binding.scrollView.findFocus()?.clearFocus()
+                updated = sorted
+            }
+            if (updated != before) {
+                tasksAdapter.submitList(updated)
+                recordTaskChange(before)
+                model.updateTaskList(updated)
+            }
+            return
         }
-        tasksAdapter.refreshRows(notify = oldTask.isDone != newTask.isDone)
-        recordTaskChange(before, if (content != null && isDone == null) "task:" + oldTask.id else null)
-        model.updateTaskList(tasksAdapter.tasks)
+
+        if (content == null || content == oldTask.content) return
+        tasks[position] = oldTask.copy(content = content)
+        tasksAdapter.refreshRows(notify = false)
+        recordTaskChange(before, "task:" + oldTask.id)
+        model.updateTaskList(tasks)
     }
 
     private fun recordTaskChange(before: List<NoteTask>, group: String? = null) {
